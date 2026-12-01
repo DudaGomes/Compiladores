@@ -1,0 +1,4 @@
+# Divisão de caixas: quociente só aceita inteiros
+peso_total é real vale 52.5
+caixas é inteiro vale peso_total quociente 10
+mostre["Caixas: ", caixas]

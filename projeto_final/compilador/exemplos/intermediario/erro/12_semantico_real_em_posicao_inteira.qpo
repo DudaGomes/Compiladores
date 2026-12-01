@@ -1,0 +1,9 @@
+# divide cada estoque ao meio: '/' sempre dá real e a fileira é de inteiro
+estoque é fileira 1 até 4 de inteiro
+conte i em 1 até 4 <<
+    estoque@i recebe pegue_inteiro[]
+>>
+conte i em 1 até 4 <<
+    estoque@i recebe estoque@i / 2
+>>
+mostre[soma_de[estoque]]

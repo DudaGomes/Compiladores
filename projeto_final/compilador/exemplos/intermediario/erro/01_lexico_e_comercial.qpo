@@ -1,0 +1,9 @@
+# conta as idades de adolescentes numa lista
+quantos é inteiro
+conte i em 1 até 5 <<
+    idade é inteiro vale pegue_inteiro[]
+    quando idade >= 13 && idade <= 19 <<
+        quantos recebe quantos + 1
+    >>
+>>
+mostre[quantos]

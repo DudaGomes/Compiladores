@@ -1,0 +1,34 @@
+# Receitas com parâmetros de tipo com faixa e que devolvem tipo com faixa.
+tipo Nota é real de 0.0 até 10.0
+tipo Dia é inteiro de 1 até 7
+
+receita ajusta usa n é Nota, bonus é real dá Nota <<
+    quando n + bonus > 10.0 << devolva 10.0 >>
+    devolva n + bonus
+>>
+
+receita proximo_dia usa d é Dia dá Dia <<
+    quando d = 7 << devolva 1 >>
+    devolva d + 1
+>>
+
+receita nome_dia usa d é Dia dá texto <<
+    quando d = 1 <<
+        devolva "domingo"
+    >>
+    contrario quando d = 7 <<
+        devolva "sábado"
+    >>
+    devolva "dia útil"
+>>
+
+n é Nota vale pegue_real[]
+mostre["nota ajustada: ", ajusta[n, 1.5]]
+mostre["com bônus grande: ", ajusta[n, 5.0]]
+mostre["nota original: ", n]
+d é Dia vale pegue_inteiro[]
+conte k em 1 até 3 <<
+    mostre[d, " ", nome_dia[d]]
+    d recebe proximo_dia[d]
+>>
+mostre["dia 3: ", nome_dia[3]]

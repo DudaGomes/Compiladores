@@ -1,0 +1,39 @@
+# análise de vendas diárias com interrupção de laço (basta em conte, em durante e em laço aninhado)
+vendas é fileira 1 até 10 de inteiro
+conte i em 1 até 10 <<
+    vendas@i recebe pegue_inteiro[]
+>>
+# primeiro dia com venda acima de 100: basta dentro de um conte
+dia é inteiro vale 0
+conte i em 1 até 10 <<
+    quando vendas@i > 100 <<
+        dia recebe i
+        basta
+    >>
+>>
+mostre["Primeiro dia acima de 100: ", dia]
+# acumula até passar de 300: basta dentro de um durante
+acumulado é inteiro
+d é inteiro vale 0
+durante verdade <<
+    d recebe d + 1
+    acumulado recebe acumulado + vendas@d
+    quando acumulado > 300 << basta >>
+>>
+mostre["Passou de 300 no dia ", d, " (acumulado ", acumulado, ")"]
+# o basta do laço interno não encerra o externo
+conte s em 0 até 1 <<
+    dias_com_venda é inteiro            # refeita a cada volta: começa em 0
+    conte k em 1 até 5 <<
+        quando vendas@(s * 5 + k) = 0 << basta >>
+        dias_com_venda recebe dias_com_venda + 1
+    >>
+    mostre["Semana ", s + 1, ": ", dias_com_venda, " dia(s) antes do primeiro zero"]
+>>
+# basta fora de um quando: o durante executa uma volta só
+voltas é inteiro
+durante voltas < 100 <<
+    voltas recebe voltas + 1
+    basta
+>>
+mostre["Voltas: ", voltas]

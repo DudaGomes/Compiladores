@@ -1,0 +1,9 @@
+# conta os números pares lidos
+pares é inteiro
+durante .nao. acabou[] <<
+    n é inteiro vale pegue_inteiro[]
+    quando n % 2 = 0 <<
+        pares recebe pares + 1
+    >>
+>>
+mostre["Pares: ", pares]

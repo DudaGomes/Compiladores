@@ -1,0 +1,5 @@
+# Soma de compras: nome digitado errado ('totl' em vez de 'total')
+total é real vale 0.0
+total recebe total + 35.9
+total recebe total + 12.5
+mostre["Total: ", totl]

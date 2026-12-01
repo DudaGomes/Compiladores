@@ -1,0 +1,2 @@
+a = 70
+Erro de execução na linha 5: valor 120 fora da faixa 0 até 100 do tipo 'Percentual'

@@ -1,0 +1,6 @@
+# Erro semântico: dois parâmetros com o mesmo nome
+receita distancia usa a é real, a é real dá real <<
+    devolva absoluto[a - a]
+>>
+
+mostre[distancia[1.0, 4.0]]

@@ -1,0 +1,38 @@
+# Ficha de cliente: leitura da entrada e funções utilitárias
+# (pegue_texto, pegue_inteiro, pegue_real, acabou, raiz, absoluto,
+#  inteiro_de, comprimento)
+
+mostre["Há dados? ", .nao. acabou[]]
+
+# pegue_texto lê uma palavra; os números podem estar em qualquer linha
+nome é texto vale pegue_texto[]
+idade é inteiro vale pegue_inteiro[]
+altura é real vale pegue_real[]
+peso é real vale pegue_real[]                  # a entrada traz 62: lido como 62.0
+saldo é inteiro vale pegue_inteiro[]           # inteiro negativo
+mostre["Ainda há dados? ", .nao. acabou[]]
+cidade é texto vale pegue_texto[]
+mostre["Acabou? ", acabou[]]
+
+# depois do fim da entrada, a leitura devolve 0, 0.0 ou ""
+extra é inteiro vale pegue_inteiro[]
+extra_real é real vale pegue_real[]
+extra_texto é texto vale pegue_texto[]
+mostre["Depois do fim: ", extra, " ", extra_real, " [", extra_texto, "]"]
+
+# cálculos com o que foi lido
+imc é real vale peso / altura ^ 2
+mostre["Cliente: ", nome, " (", idade, " anos), de ", cidade]
+mostre["Altura ", altura, " m, peso ", peso, " kg, IMC ", imc, " (", imc com 1 casa, ")"]
+
+# inteiro_de descarta a parte decimal
+mostre["IMC inteiro: ", inteiro_de[imc], "  inteiro_de[-3.7] = ", inteiro_de[-3.7]]
+
+# absoluto mantém o tipo do argumento
+mostre["Saldo: ", saldo, "  absoluto: ", absoluto[saldo], "  absoluto[-2.5] = ", absoluto[-2.5]]
+
+# raiz sempre devolve real
+mostre["raiz[idade + 2] = ", raiz[idade + 2], "  raiz[2.0] = ", raiz[2.0] com 4 casas]
+
+# comprimento conta bytes em UTF-8 (cada letra acentuada ocupa 2)
+mostre["Bytes: ", comprimento[nome], " e ", comprimento[cidade], "; vazio: ", comprimento[""], "; Olá: ", comprimento["Olá"]]

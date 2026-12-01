@@ -1,0 +1,9 @@
+# Erro semântico: receita com 'dá inteiro' usa 'devolva' sem valor
+receita sinal usa x é inteiro dá inteiro <<
+    quando x < 0 <<
+        devolva
+    >>
+    devolva 1
+>>
+
+mostre[sinal[5]]

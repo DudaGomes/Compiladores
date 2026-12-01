@@ -1,0 +1,14 @@
+# Termina com erro de execução: a exigência de 'raiz_inteira' não é atendida.
+receita raiz_inteira usa n é inteiro dá inteiro exige n >= 0 <<
+    r é inteiro vale 0
+    durante (r + 1) * (r + 1) <= n <<
+        r recebe r + 1
+    >>
+    devolva r
+>>
+
+mostre[raiz_inteira[17]]
+mostre[raiz_inteira[100]]
+x é inteiro vale pegue_inteiro[]
+mostre[raiz_inteira[x]]
+mostre["não chega aqui"]

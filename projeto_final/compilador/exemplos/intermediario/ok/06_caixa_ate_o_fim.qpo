@@ -1,0 +1,28 @@
+# lê registros "produto quantidade preço" até a entrada acabar e resume o caixa
+MAX é inteiro fixo em 10
+qtds é fileira 1 até MAX de inteiro
+n é inteiro vale 0
+total_itens é inteiro
+valor_total é real
+maior_valor é real vale -1.0
+produto_maior é texto
+durante .nao. acabou[] .e. n < MAX <<
+    nome é texto vale pegue_texto[]
+    q é inteiro vale pegue_inteiro[]
+    preco é real vale pegue_real[]
+    n recebe n + 1
+    qtds@n recebe q
+    total_itens recebe total_itens + q
+    valor é real vale q * preco
+    valor_total recebe valor_total + valor
+    quando valor > maior_valor <<
+        maior_valor recebe valor
+        produto_maior recebe nome
+    >>
+    mostre[n, ") ", nome, ": ", q, " x ", preco, " = ", valor]
+>>
+mostre["Registros: ", n]
+mostre["Itens: ", total_itens, "  Valor total: ", valor_total]
+mostre["Maior venda: ", produto_maior, " (", maior_valor, ")"]
+mostre["Média de itens por registro: ", total_itens / n com 1 casa]
+mostre["Conferência pela fileira: ", soma_de[qtds]]

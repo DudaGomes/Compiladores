@@ -1,0 +1,4 @@
+# tabuada do 7: a faixa do conte foi escrita com 'de' em vez de 'em'
+conte i de 1 até 10 <<
+    mostre["7 x ", i, " = ", 7 * i]
+>>

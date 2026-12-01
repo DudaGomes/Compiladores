@@ -1,0 +1,8 @@
+# Erro semântico: atribuição a uma constante local
+receita juros usa capital é real dá real <<
+    TAXA é real fixo em 0.05
+    TAXA recebe 0.10
+    devolva capital * TAXA
+>>
+
+mostre[juros[1000.0]]

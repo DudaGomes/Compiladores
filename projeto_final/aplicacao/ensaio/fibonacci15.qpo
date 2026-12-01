@@ -1,0 +1,9 @@
+a é inteiro vale 0
+b é inteiro vale 1
+conte i em 1 até 15 <<
+    exiba[a, " "]
+    prox é inteiro vale a + b
+    a recebe b
+    b recebe prox
+>>
+mostre[]

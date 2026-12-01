@@ -1,0 +1,7 @@
+# Erro semântico: 'linha' é procedimento (sem 'dá') e não pode ser usado em expressão
+receita linha <<
+    mostre["----------"]
+>>
+
+linha[]
+x é inteiro vale linha[]

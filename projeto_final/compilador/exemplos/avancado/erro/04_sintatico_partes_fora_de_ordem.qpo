@@ -1,0 +1,6 @@
+# Erro sintático: as partes da receita vêm na ordem usa, dá, exige
+receita metade dá real usa n é inteiro <<
+    devolva n / 2
+>>
+
+mostre[metade[7]]

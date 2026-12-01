@@ -1,0 +1,6 @@
+# contagem regressiva: a condição do durante é um número, não um lógico
+n é inteiro vale 5
+durante n <<
+    mostre[n]
+    n recebe n - 1
+>>

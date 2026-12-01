@@ -1,0 +1,6 @@
+# classifica um saldo
+saldo é real vale pegue_real[]
+mostre["Saldo lido"]
+contrario <<
+    mostre["negativo"]
+>>

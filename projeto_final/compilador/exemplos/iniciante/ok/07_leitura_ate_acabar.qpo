@@ -1,0 +1,20 @@
+# Consumo de energia: lê as leituras até a entrada acabar e mostra um resumo
+# (acabou[] não consome nada; só diz se ainda há dados)
+
+MAX é inteiro fixo em 6
+TARIFA é real fixo em 0.82                    # reais por kWh
+consumo é fileira 1 até MAX de inteiro        # posições não lidas ficam em 0
+lidas é inteiro vale 0
+
+durante .nao. acabou[] .e. lidas < MAX <<
+    lidas recebe lidas + 1
+    consumo@lidas recebe pegue_inteiro[]
+>>
+
+total é inteiro vale soma_de[consumo]
+media é real vale total / lidas               # 'media' é um nome livre (a nativa é media_de)
+mostre["Leituras: ", lidas, " de ", tamanho[consumo], " posições"]
+mostre["Total: ", total, " kWh  Média: ", media com 1 casa, " kWh"]
+mostre["Pico: ", maior_de[consumo], " kWh (", maior_de[consumo] / media * 100 com 1 casa, "% da média)"]
+mostre["Menor posição: ", menor_de[consumo], " (a posição ", MAX, " não foi lida)"]
+mostre["Conta: R$ ", total * TARIFA]

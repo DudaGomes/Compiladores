@@ -1,0 +1,41 @@
+# Fileira de fichas: uma posição (turma@i) e um campo fileira (a:provas)
+# são passados por referência e alterados pelas receitas.
+ficha Aluno <<
+    nome é texto
+    provas é fileira 1 até 3 de real
+    media é real
+>>
+
+receita le_aluno usa a é Aluno <<
+    a:nome recebe pegue_texto[]
+    preenche[a:provas]
+    a:media recebe media_de[a:provas]
+>>
+
+receita preenche usa p é fileira 1 até 3 de real <<
+    conte i em 1 até 3 <<
+        p@i recebe pegue_real[]
+    >>
+>>
+
+receita situacao usa a é Aluno dá texto <<
+    quando a:media >= 7.0 << devolva "aprovado" >>
+    devolva "reprovado"
+>>
+
+receita bonifica usa a é Aluno, extra é real <<
+    conte i em 1 até 3 <<
+        a:provas@i recebe a:provas@i + extra
+    >>
+    a:media recebe media_de[a:provas]
+>>
+
+turma é fileira 1 até 3 de Aluno
+conte i em 1 até 3 <<
+    le_aluno[turma@i]
+>>
+bonifica[turma@2, 0.5]
+conte i em 1 até 3 <<
+    mostre[turma@i:nome, ": ", turma@i:media com 1 casa, " ", situacao[turma@i]]
+>>
+mostre["segunda prova de Bia: ", turma@2:provas@2]

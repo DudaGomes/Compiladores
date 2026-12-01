@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Quipo — Especificação da Linguagem</title>
+<style>
+  @page { size: A4; margin: 17mm 16mm 17mm 16mm; }
+  :root { --tinta:#1b2230; --suave:#5a6375; --linha:#d8dce4; --fundo:#f4f6f9; --cor:#7a3b12; --cor2:#b4641f; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--tinta);
+         font-size: 10.2pt; line-height: 1.45; margin: 0; }
+  .capa { text-align: center; padding-top: 55mm; break-after: page; }
+  .capa h1 { font-size: 40pt; margin: 0; color: var(--cor); letter-spacing: -0.02em; }
+  .capa .sub { font-size: 14pt; color: var(--suave); margin-top: 4pt; }
+  .capa .nos { font-family: Menlo, monospace; color: var(--cor2); font-size: 12pt; margin: 18pt 0; }
+  .capa .meta { margin-top: 38mm; font-size: 10.5pt; line-height: 1.7; }
+  h2 { font-size: 15pt; color: var(--cor); margin: 18pt 0 6pt; padding-bottom: 3pt; border-bottom: 1.6px solid var(--cor); break-after: avoid; }
+  h3 { font-size: 11.2pt; margin: 12pt 0 4pt; break-after: avoid; }
+  p { margin: 0 0 6pt; }
+  .item { display:inline-block; background: var(--cor); color:#fff; font-size: 9pt; padding: 1pt 6pt; border-radius: 3pt; margin-right: 6pt; vertical-align: 2pt; }
+  .insp { display:inline-block; border: 1px solid var(--cor2); color: var(--cor2); font-size: 8pt; padding: 0 5pt; border-radius: 3pt; margin-left: 6pt; vertical-align: 2pt; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; margin: 4pt 0 9pt; font-size: 9.3pt; break-inside: avoid; }
+  th, td { border: 1px solid var(--linha); padding: 3.5pt 6pt; text-align: left; vertical-align: top; }
+  th { background: var(--fundo); font-weight: 600; }
+  code, pre { font-family: Menlo, "SF Mono", Consolas, monospace; font-size: 8.7pt; }
+  code { background: var(--fundo); padding: 0 2.5pt; border-radius: 2pt; white-space: nowrap; }
+  pre { background: #1f2430; color: #eef1f6; padding: 7pt 10pt; border-radius: 4pt; margin: 4pt 0 9pt;
+        white-space: pre-wrap; line-height: 1.38; break-inside: avoid; }
+  pre code { background: none; padding: 0; color: inherit; white-space: pre-wrap; }
+  pre .c { color: #9aa5b8; }
+  pre.saida { background: #f4f6f9; color: #1b2230; border: 1px solid var(--linha); }
+  ul { margin: 2pt 0 8pt 16pt; padding: 0; } li { margin-bottom: 2.5pt; }
+  .nota { background: #fbf4ec; border-left: 3px solid var(--cor2); padding: 6pt 10pt; margin: 6pt 0 10pt; break-inside: avoid; }
+  .quebra { break-before: page; }
+  .pequeno { font-size: 8.8pt; color: var(--suave); }
+</style>
+</head>
+<body>
+
+<div class="capa">
+  <h1>Quipo</h1>
+  <div class="sub">Especificação da Linguagem — Versão 1</div>
+  <div class="nos">● ─ ●● ─ ●●● ─ ●</div>
+  <p>Uma linguagem em português para processamento de dados,<br>
+  com a força numérica do Fortran, a segurança de tipos do Ada<br>
+  e uma sintaxe própria, simples o bastante para ser aprendida por LLMs.</p>
+  <div class="meta">
+    Compiladores — Projeto Final da 3ª Unidade<br>
+    Departamento de Computação — UFPI<br>
+    Prof. Glauber Dias Gonçalves<br><br>
+    Dupla: <b>Maria Eduarda Farias Gomes</b> e <b>Pedro Henrique Coelho Mendes</b><br>
+    30 de novembro de 2026
+  </div>
+</div>
+
+<!-- ============================================================ -->
+<h2>1. Apresentação</h2>
+<p><b>Quipo</b> vem de <i>quipu</i>, as cordas com nós que os incas usavam para registrar dados. A linguagem é voltada
+a tarefas de processamento de dados: ler valores da entrada, guardá-los em fileiras (vetores) e fichas (registros),
+calcular e mostrar resultados.</p>
+<p>A Quipo reúne conceitos de duas linguagens clássicas da computação científica e de sistemas críticos, sempre escritos
+com palavras e formas próprias:</p>
+<ul>
+  <li><b>do Fortran</b>, a vocação numérica: fileiras com faixa de índices escolhida pelo programador, reduções prontas
+  sobre fileiras (soma, média, maior, menor, produto) e controle das casas decimais na saída;</li>
+  <li><b>do Ada</b>, a segurança: tipos com faixa de valores verificada, exigências (pré-condições) nas receitas.</li>
+</ul>
+<p>O princípio de projeto é <b>forma nova, estrutura familiar</b>: palavras-chave, delimitadores e atribuição são próprios
+da Quipo; os operadores lógicos usam a forma entre pontos do Fortran, com palavras em português; a precedência matemática,
+os parênteses e as aspas seguem a convenção usual. <b>Cada construção tem uma única estrutura</b>; as variações são só de grafia. As palavras reservadas acentuadas (<code>é</code>, <code>lógico</code>,
+<code>contrário</code>, <code>dá</code>, <code>até</code>) também podem ser escritas sem acento; nos nomes de variáveis o acento
+conta (<code>média</code> e <code>media</code> são nomes diferentes).</p>
+<p>O compilador lê o programa da entrada padrão, informa erros léxicos, sintáticos e semânticos com a linha na saída padrão
+e, quando não há erro, imprime o código intermediário <b>LLVM IR</b> e gera um executável:</p>
+<pre><code>./quipo &lt; programa.qpo          <span class="c"># compila: imprime a IR e gera ./programa</span>
+./programa &lt; entrada.txt        <span class="c"># executa o programa compilado</span></code></pre>
+<p>Os erros de compilação são escritos como <code>Erro léxico na linha N: ...</code>, <code>Erro sintático na linha N: ...</code> ou
+<code>Erro semântico na linha N: ...</code>; havendo erro, nenhum executável é gerado. Os erros de execução também vão para a saída padrão (item V).</p>
+
+<!-- ============================================================ -->
+<h2>2. Convenções léxicas e estrutura do programa</h2>
+<p>Estas regras valem para a linguagem inteira e não pertencem a nenhum item específico.</p>
+
+<table>
+  <tr><th style="width:24%">Elemento</th><th>Regra</th></tr>
+  <tr><td>Codificação</td><td>UTF-8. O compilador normaliza o código-fonte para Unicode NFC antes da análise léxica. Acentos são permitidos em identificadores (<code>média</code>, <code>próximo</code>).</td></tr>
+  <tr><td>Sentenças</td><td><b>Uma sentença por linha.</b> A quebra de linha encerra a sentença. Não há continuação de linha. Linhas em branco e comentários podem aparecer em qualquer lugar entre sentenças. Não existe <code>;</code>.</td></tr>
+  <tr><td>Blocos</td><td><code>&lt;&lt;</code> abre e <code>&gt;&gt;</code> fecha, em todas as construções compostas. O <code>&lt;&lt;</code> fica na mesma linha do cabeçalho. Um bloco com uma única sentença pode ocupar uma linha só: <code>quando x &gt; 0 &lt;&lt; mostre[x] &gt;&gt;</code>.</td></tr>
+  <tr><td>Faixa</td><td><code>A até B</code> denota o intervalo de A até B, <b>com os dois extremos incluídos</b>. A mesma forma é usada em todo lugar que precisa de uma faixa: índices de fileira e laço <code>conte</code> (A e B inteiros) e tipo com faixa (A e B do tipo-base, inteiro ou real).</td></tr>
+  <tr><td>Comentários</td><td><code>#</code> até o fim da linha.</td></tr>
+  <tr><td>Identificadores</td><td>Começam com letra ou <code>_</code>, seguidos de letras, dígitos ou <code>_</code>. Maiúsculas e minúsculas são diferentes (<code>Quando</code> é um nome comum, não a palavra reservada). Não podem ser palavras reservadas nem nomes de funções nativas.</td></tr>
+  <tr><td>Literal inteiro</td><td>Dígitos: <code>0</code>, <code>42</code>, <code>1000</code>, no máximo 2147483647 (maior que isso é erro léxico). Em expressões, o sinal negativo é o operador unário: <code>-5</code>. Em limites de faixa, índices, <code>fixo em</code> e <code>pulando</code>, um literal pode levar <code>-</code> na frente, mas um nome não: use <code>v@(-i)</code>.</td></tr>
+  <tr><td>Literal real</td><td>Dígitos dos dois lados do ponto: <code>3.14</code>, <code>0.5</code>, <code>10.0</code>. Não há notação científica (<code>1.5e3</code> é inválido; escreva <code>1500.0</code>). São inválidos <code>.5</code> e <code>5.</code>; <code>3,14</code> não é um real, e sim os inteiros 3 e 14 separados por vírgula.</td></tr>
+  <tr><td>Literal texto</td><td>Entre aspas duplas, numa linha só: <code>"Olá, mundo"</code>. Escapes aceitos: <code>\n</code> <code>\t</code> <code>\"</code> <code>\\</code>; qualquer outro caractere depois de <code>\</code> é erro léxico.</td></tr>
+  <tr><td>Literal lógico</td><td><code>verdade</code> e <code>mentira</code>.</td></tr>
+  <tr><td>Programa</td><td>Uma sequência de sentenças, declarações de tipo, de ficha e de receita. <b>Não existe função principal</b>: as sentenças do nível do arquivo são executadas de cima para baixo.</td></tr>
+</table>
+
+<h3>Palavras reservadas</h3>
+<table>
+  <tr><th style="width:22%">Grupo</th><th>Palavras</th></tr>
+  <tr><td>Tipos</td><td><code>inteiro</code> <code>real</code> <code>texto</code> <code>logico</code>/<code>lógico</code> <code>fileira</code> <code>ficha</code> <code>tipo</code></td></tr>
+  <tr><td>Declaração</td><td><code>é</code>/<code>eh</code> <code>vale</code> <code>fixo</code> <code>em</code> <code>de</code> <code>até</code>/<code>ate</code></td></tr>
+  <tr><td>Atribuição</td><td><code>recebe</code></td></tr>
+  <tr><td>Controle</td><td><code>quando</code> <code>contrario</code>/<code>contrário</code> <code>durante</code> <code>conte</code> <code>pulando</code> <code>basta</code></td></tr>
+  <tr><td>Receitas</td><td><code>receita</code> <code>usa</code> <code>dá</code>/<code>da</code> <code>exige</code> <code>devolva</code></td></tr>
+  <tr><td>Saída formatada</td><td><code>com</code> <code>casas</code>/<code>casa</code></td></tr>
+  <tr><td>Literais</td><td><code>verdade</code> <code>mentira</code></td></tr>
+  <tr><td>Operadores em palavra</td><td><code>quociente</code> <code>resto</code></td></tr>
+</table>
+<p class="pequeno">Nenhuma dessas palavras, nem o nome de uma função nativa (item III), pode ser usada como nome. A letra <code>e</code> não é reservada e pode ser nome de variável.</p>
+
+<h3>Um programa completo</h3>
+<pre class="qpo"><code><span class="c"># lê as temperaturas das 24 horas de um dia e resume os dados</span>
+tipo Celsius é real de -50.0 até 60.0
+LIMITE é real fixo em 30.0
+horas é fileira 0 até 23 de Celsius
+conte h em 0 até 23 &lt;&lt;
+    horas@h recebe pegue_real[]
+&gt;&gt;
+quentes é inteiro vale 0
+conte h em 0 até 23 &lt;&lt;
+    quando horas@h &gt; LIMITE &lt;&lt;
+        quentes recebe quentes + 1
+    &gt;&gt;
+&gt;&gt;
+mostre["Média do dia: ", media_de[horas] com 1 casa]
+mostre["Máxima: ", maior_de[horas], "  Mínima: ", menor_de[horas]]
+mostre["Horas acima de ", LIMITE, ": ", quentes]</code></pre>
+
+<!-- ============================================================ -->
+<h2 class="quebra"><span class="item">Item I</span>Tipos básicos e derivados</h2>
+<p>Toda declaração de variável tem a estrutura única <code>nome é TIPO</code>, opcionalmente seguida de <code>vale EXPRESSÃO</code>
+(valor inicial) ou de <code>fixo em LITERAL</code> (constante, item V). Uma variável por linha.</p>
+<p><b>Valor inicial do tipo.</b> Uma variável declarada sem <code>vale</code> começa com <code>0</code> (inteiro), <code>0.0</code> (real),
+<code>""</code> (texto) ou <code>mentira</code> (lógico); se for de um tipo com faixa, começa com o limite inferior da faixa. Vale também para
+cada elemento de uma fileira e cada campo de uma ficha.</p>
+
+<table>
+  <tr><th style="width:20%">Tipo</th><th style="width:30%">Escrita</th><th>Exemplo</th></tr>
+  <tr><td>inteiro (32 bits)</td><td><code>inteiro</code></td><td><code>idade é inteiro vale 20</code></td></tr>
+  <tr><td>real (64 bits)</td><td><code>real</code></td><td><code>altura é real vale 1.75</code></td></tr>
+  <tr><td>string</td><td><code>texto</code></td><td><code>nome é texto vale "Ana"</code></td></tr>
+  <tr><td>lógico</td><td><code>logico</code></td><td><code>ativo é logico vale verdade</code></td></tr>
+  <tr><td>vetor</td><td><code>fileira A até B de TIPO</code></td><td><code>notas é fileira 1 até 10 de real</code></td></tr>
+  <tr><td>registro</td><td><code>ficha Nome &lt;&lt; campos &gt;&gt;</code></td><td>ver abaixo</td></tr>
+  <tr><td>tipo com faixa</td><td><code>tipo Nome é inteiro de A até B</code></td><td><code>tipo Nota é real de 0.0 até 10.0</code></td></tr>
+</table>
+
+<h3>Tipos básicos</h3>
+<pre class="qpo"><code>idade é inteiro vale 20
+altura é real vale 1.75
+nome é texto vale "Ana"
+ativo é logico vale verdade
+contador é inteiro            <span class="c"># começa em 0</span></code></pre>
+
+<h3>Fileira (vetor) com faixa de índices <span class="insp">conceito do Fortran</span></h3>
+<p><code>fileira A até B de TIPO</code> declara um vetor cujas posições são numeradas de <code>A</code> até <code>B</code>, escolhidos pelo programador:
+<code>1 até 10</code> para uma lista comum, <code>0 até 23</code> para as horas do dia, <code>-3 até 3</code> para um deslocamento em torno de zero.
+<code>A</code> e <code>B</code> são literais inteiros (com <code>-</code> opcional) ou constantes inteiras já declaradas, com <code>A ≤ B</code>; a fileira
+tem <code>B - A + 1</code> posições. A posição é acessada com <code>@</code>: <code>v@3</code>. O índice que não for um literal nem um nome vai entre
+parênteses: <code>v@(i + 1)</code>.</p>
+<pre class="qpo"><code>TAM é inteiro fixo em 5
+notas é fileira 1 até TAM de real        <span class="c"># 5 posições, de 1 a 5, todas valendo 0.0</span>
+horas é fileira 0 até 23 de real         <span class="c"># 24 posições, de 0 a 23</span>
+desvio é fileira -3 até 3 de inteiro     <span class="c"># 7 posições, de -3 a 3</span>
+nomes é fileira 1 até 3 de texto
+notas@1 recebe 9.5
+notas@TAM recebe 7.0
+horas@0 recebe 18.5
+desvio@-3 recebe 1
+nomes@2 recebe "Bia"
+i é inteiro vale 2
+notas@(i + 1) recebe notas@i * 2</code></pre>
+
+<h3>Ficha (registro)</h3>
+<p><code>ficha Nome &lt;&lt; ... &gt;&gt;</code> declara um tipo registro, com um campo por linha e pelo menos um campo. Depois, o nome da ficha é usado
+como tipo. O campo é acessado com <code>:</code>, como em <code>a:nome</code>.</p>
+<pre class="qpo"><code>ficha Aluno &lt;&lt;
+    nome é texto
+    nota é real
+    provas é fileira 1 até 3 de real
+&gt;&gt;
+a é Aluno
+turma é fileira 1 até 30 de Aluno        <span class="c"># fileira de fichas</span>
+
+a:nome recebe "Caio"
+a:provas@2 recebe 8.0
+turma@3:nota recebe 6.5</code></pre>
+
+<h3>Tipo com faixa de valores <span class="insp">conceito do Ada</span></h3>
+<p><code>tipo Nome é inteiro de A até B</code> (ou <code>real de A até B</code>) cria um tipo cujos valores ficam sempre dentro da faixa.
+<code>A</code> e <code>B</code> são literais (com <code>-</code> opcional) ou constantes do tipo-base, com <code>A ≤ B</code>. Num tipo real, limites inteiros
+são aceitos e convertidos (<code>real de 0 até 10</code>); num tipo inteiro, limites reais são erro. Toda vez que um valor é guardado numa
+variável desse tipo (declaração com <code>vale</code>, <code>recebe</code>, leitura, argumento de receita, <code>devolva</code>), ele é verificado:</p>
+<ul>
+  <li>se for uma <b>expressão constante</b> fora da faixa, é <b>erro de compilação</b>;</li>
+  <li>se for calculado, é verificado <b>durante a execução</b>, e o programa para com uma mensagem que indica a linha.</li>
+</ul>
+<p>Em expressões, o valor se comporta como o tipo-base (<code>inteiro</code> ou <code>real</code>). Uma <b>expressão constante</b> é formada só por
+literais, constantes <code>fixo em</code> e operadores (inclusive o <code>-</code> unário), como <code>-1</code> ou <code>TAM + 1</code>: ela é avaliada na compilação.
+Qualquer outra expressão, inclusive a variável de um <code>conte</code>, é verificada durante a execução.</p>
+<pre class="qpo"><code>tipo Nota é real de 0.0 até 10.0
+tipo Mes é inteiro de 1 até 12
+n é Nota vale 7.5
+m é Mes                               <span class="c"># começa em 1, o limite inferior</span>
+boletim é fileira 1 até 4 de Nota
+boletim@1 recebe n + 1.0              <span class="c"># 8.5: dentro da faixa</span>
+m recebe m + 11                       <span class="c"># 12: dentro da faixa</span>
+<span class="c"># m recebe 13   seria erro de compilação: 13 está fora de 1 até 12</span></code></pre>
+
+<h3>Regras</h3>
+<ul>
+  <li>Fichas e tipos com faixa são declarados no nível do arquivo, antes de serem usados; fileiras podem ser globais ou locais.</li>
+  <li>O índice de uma fileira é um inteiro. Índice dado por expressão constante fora de <code>A até B</code> é erro de compilação; índice calculado fora da faixa
+  para o programa durante a execução, com mensagem que indica a linha.</li>
+  <li>Os elementos de uma fileira são de tipo básico, tipo com faixa ou ficha. Não há fileira de fileira.</li>
+  <li>Os campos de uma ficha são de tipo básico, tipo com faixa ou fileira desses tipos. Não há ficha dentro de ficha, nem ficha que contenha a si mesma.</li>
+  <li><code>vale</code> só é usado com tipo básico ou tipo com faixa; fileiras e fichas começam com o valor inicial de cada elemento ou campo.</li>
+  <li>Fileiras e fichas não são atribuídas, comparadas nem mostradas inteiras: trabalha-se elemento a elemento ou campo a campo.
+  Os seletores <code>@</code> e <code>:</code> só se aplicam a variáveis (não ao resultado de uma chamada).</li>
+  <li>A única conversão implícita é de <code>inteiro</code> para <code>real</code>: <code>x é real vale 3</code> é válido e vale 3.0.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 class="quebra"><span class="item">Item II</span>Operadores e precedência</h2>
+<p>Tabela da precedência <b>mais forte (1)</b> para a <b>mais fraca (10)</b>:</p>
+<table>
+  <tr><th style="width:6%">Nível</th><th style="width:24%">Operador</th><th style="width:11%">Aridade</th><th style="width:16%">Associatividade</th><th>Tipos → resultado</th></tr>
+  <tr><td>1</td><td>agrupamento <code>( )</code>; chamada <code>f[...]</code>, posição <code>v@i</code>, campo <code>p:c</code></td><td>pós-fixos</td><td>esquerda</td><td>—</td></tr>
+  <tr><td>2</td><td><code>^</code> potência</td><td>binário</td><td><b>direita</b></td><td>inteiro ^ inteiro → inteiro; com real → real</td></tr>
+  <tr><td>3</td><td><code>-</code> troca de sinal</td><td>unário</td><td>direita</td><td>inteiro → inteiro; real → real</td></tr>
+  <tr><td>4</td><td><code>*</code> <code>/</code> <code>quociente</code> <code>resto</code></td><td>binário</td><td>esquerda</td><td><code>*</code>: inteiro se ambos inteiros, senão real. <b><code>/</code> sempre resulta em real.</b> <code>quociente</code> e <code>resto</code>: só inteiros</td></tr>
+  <tr><td>5</td><td><code>+</code> <code>-</code></td><td>binário</td><td>esquerda</td><td>inteiro se ambos inteiros, senão real</td></tr>
+  <tr><td>6</td><td><code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code></td><td>binário</td><td><b>não associativo</b></td><td>número com número (inteiro com real é aceito) ou texto com texto → logico</td></tr>
+  <tr><td>7</td><td><code>=</code> igual, <code>~=</code> diferente</td><td>binário</td><td><b>não associativo</b></td><td>mesmo tipo básico (inteiro com real é aceito) → logico</td></tr>
+  <tr><td>8</td><td><code>.nao.</code> negação</td><td>unário</td><td>direita</td><td>logico → logico</td></tr>
+  <tr><td>9</td><td><code>.e.</code> conjunção</td><td>binário</td><td>esquerda</td><td>logico → logico, com curto-circuito</td></tr>
+  <tr><td>10</td><td><code>.ou.</code> disjunção</td><td>binário</td><td>esquerda</td><td>logico → logico, com curto-circuito</td></tr>
+</table>
+
+<ul>
+  <li>Os operadores lógicos são escritos entre pontos: <code>.e.</code> (conjunção), <code>.ou.</code> (disjunção) e <code>.nao.</code> (negação; <code>.não.</code> com acento também vale).</li>
+  <li><code>=</code> <b>sempre compara</b>; a atribuição é feita com <code>recebe</code> (item IV).</li>
+  <li>"Não associativo" significa que <code>a &lt; b &lt; c</code> e <code>a = b = c</code> são erros de sintaxe; use <code>a &lt; b .e. b &lt; c</code>.</li>
+  <li>Como a negação tem precedência menor que as comparações, depois de um operador de comparação ela precisa de parênteses: <code>a = (.nao. b)</code>. Assim, <code>.nao. a &gt; b</code> vale <code>.nao. (a &gt; b)</code>.</li>
+  <li>Condições precisam ser do tipo <code>logico</code>: um número não é verdadeiro nem falso. Valores lógicos não são ordenados (<code>verdade &lt; mentira</code> é erro).</li>
+  <li>Textos são comparados pelo conteúdo, na ordem dos bytes. Não existe concatenação: <code>"a" + "b"</code> é erro.</li>
+  <li><code>-2 ^ 2</code> vale <code>-(2 ^ 2)</code> = <code>-4</code>.</li>
+  <li><code>quociente</code> trunca em direção a zero e <code>resto</code> tem o sinal do dividendo: <code>-7 quociente 2</code> = <code>-3</code> e <code>-7 resto 2</code> = <code>-1</code>.
+  Para testar se um número é par: <code>n resto 2 = 0</code>.</li>
+  <li>Divisão por zero (<code>/</code>, <code>quociente</code> ou <code>resto</code>) para o programa com erro de execução. Com base e expoente inteiros,
+  expoente negativo é erro de execução (escreva <code>2.0 ^ -1</code>); <code>0 ^ 0</code> vale 1. O estouro de inteiro durante a execução dá a volta (complemento de 2).</li>
+  <li>Curto-circuito: na conjunção, o lado direito só é avaliado se o esquerdo for <code>verdade</code>; na disjunção, só se o esquerdo for <code>mentira</code>.</li>
+</ul>
+
+<pre class="qpo"><code>r é real vale 7 / 2                 <span class="c"># 3.5</span>
+q é inteiro vale 7 quociente 2      <span class="c"># 3</span>
+m é inteiro vale 7 resto 2          <span class="c"># 1</span>
+p é inteiro vale 2 ^ 3 ^ 2          <span class="c"># 512, pois 2 ^ (3 ^ 2)</span>
+n é inteiro vale -p + 1             <span class="c"># -511</span>
+x é real vale (1 + 2) * 1.5         <span class="c"># 4.5</span>
+ok é logico vale .nao. (q &gt; m) .e. (r ~= 0 .ou. "a" = "b")   <span class="c"># mentira</span>
+fora é logico vale x &lt; 0 .ou. x &gt; 10   <span class="c"># mentira</span></code></pre>
+
+<!-- ============================================================ -->
+<h2 class="quebra"><span class="item">Item III</span>Funções nativas</h2>
+<p>As funções nativas já existem em todo programa, não precisam ser declaradas e seus nomes não podem ser reutilizados.
+São chamadas como qualquer receita, com a regra de chamada do item IV: <code>nome[argumentos]</code>. O número e os tipos dos
+argumentos são verificados na compilação.</p>
+
+<h3>Saída</h3>
+<table>
+  <tr><th style="width:28%">Nativa</th><th>Comportamento</th></tr>
+  <tr><td><code>mostre[a, b, ...]</code></td><td>Escreve os valores, colados um ao outro, e <b>pula linha</b>. <code>mostre[]</code> só pula linha.</td></tr>
+  <tr><td><code>exiba[a, b, ...]</code></td><td>Igual a <code>mostre</code>, mas <b>não pula</b> linha.</td></tr>
+</table>
+<p>Os argumentos são de tipo básico (ou tipo com faixa). Formato: inteiro sem casas decimais; real com <b>2 casas</b> (<code>5.50</code>), arredondado
+como no <code>printf</code> do C; texto como está; lógico como <code>verdade</code> ou <code>mentira</code>.</p>
+<p><b>Casas decimais</b> <span class="insp">conceito do Fortran</span> Um argumento numérico de <code>mostre</code> ou <code>exiba</code> pode ser seguido de
+<code>com N casas</code> (ou <code>com 1 casa</code>), com <code>N</code> literal de 0 a 10: <code>mostre[media com 3 casas]</code> escreve <code>5.500</code>.
+Um inteiro com casas é escrito como real (<code>mostre[5 com 2 casas]</code> escreve <code>5.00</code>). Usar <code>com</code> em texto, em lógico
+ou em qualquer outra chamada é erro.</p>
+
+<h3>Entrada</h3>
+<table>
+  <tr><th style="width:28%">Nativa</th><th>Comportamento</th></tr>
+  <tr><td><code>pegue_inteiro[]</code></td><td>Lê um inteiro da entrada padrão, pulando espaços e quebras de linha antes dele.</td></tr>
+  <tr><td><code>pegue_real[]</code></td><td>Lê um real (aceita <code>7</code> e <code>7.5</code>).</td></tr>
+  <tr><td><code>pegue_texto[]</code></td><td>Lê <b>uma palavra</b> (até o próximo espaço ou quebra de linha, no máximo 255 bytes).</td></tr>
+  <tr><td><code>acabou[]</code></td><td>Devolve <code>verdade</code> se não há mais dados na entrada (só restam espaços e quebras de linha). Não consome nada.</td></tr>
+</table>
+<p>Se a entrada acabar, a leitura devolve <code>0</code>, <code>0.0</code> ou <code>""</code>; para saber antes se ainda há dados, use <code>acabou[]</code>.
+Ler algo que não é número com <code>pegue_inteiro</code> ou <code>pegue_real</code> para o programa com o erro de execução "entrada inválida";
+em <code>pegue_texto</code>, o que passar de 255 bytes é descartado.</p>
+
+<h3>Reduções sobre fileiras <span class="insp">conceito do Fortran</span></h3>
+<p>Percorrem a fileira inteira e devolvem um único valor. Aceitam fileiras de inteiro, de real ou de tipo com faixa (que se comporta como o tipo-base).</p>
+<table>
+  <tr><th style="width:28%">Nativa</th><th style="width:30%">Tipos</th><th>Resultado</th></tr>
+  <tr><td><code>soma_de[v]</code></td><td>fileira de inteiro → inteiro<br>fileira de real → real</td><td>soma dos elementos</td></tr>
+  <tr><td><code>produto_de[v]</code></td><td>idem</td><td>produto dos elementos</td></tr>
+  <tr><td><code>maior_de[v]</code></td><td>idem</td><td>maior elemento</td></tr>
+  <tr><td><code>menor_de[v]</code></td><td>idem</td><td>menor elemento</td></tr>
+  <tr><td><code>media_de[v]</code></td><td>fileira numérica → real</td><td>média aritmética dos elementos</td></tr>
+</table>
+
+<h3>Outras utilidades</h3>
+<table>
+  <tr><th style="width:28%">Nativa</th><th style="width:30%">Tipos</th><th>Resultado</th></tr>
+  <tr><td><code>tamanho[v]</code></td><td>fileira → inteiro</td><td>número de posições (<code>B - A + 1</code>)</td></tr>
+  <tr><td><code>primeiro_indice[v]</code></td><td>fileira → inteiro</td><td>o índice inicial <code>A</code></td></tr>
+  <tr><td><code>ultimo_indice[v]</code></td><td>fileira → inteiro</td><td>o índice final <code>B</code></td></tr>
+  <tr><td><code>comprimento[t]</code></td><td>texto → inteiro</td><td>número de bytes do texto em UTF-8 (<code>comprimento["Olá"]</code> vale 4)</td></tr>
+  <tr><td><code>raiz[x]</code></td><td>número → real</td><td>raiz quadrada; de um número negativo, para o programa com erro</td></tr>
+  <tr><td><code>absoluto[x]</code></td><td>inteiro → inteiro; real → real</td><td>valor absoluto</td></tr>
+  <tr><td><code>inteiro_de[x]</code></td><td>real → inteiro</td><td>descarta a parte decimal (única conversão de real para inteiro)</td></tr>
+</table>
+
+<pre class="qpo"><code>exiba["Digite um inteiro, um real e um nome: "]
+n é inteiro vale pegue_inteiro[]
+x é real vale pegue_real[]
+quem é texto vale pegue_texto[]
+mostre["Olá, ", quem, "! n = ", n, ", raiz de x = ", raiz[x]]
+v é fileira 0 até 3 de inteiro
+v@0 recebe 4
+v@1 recebe 9
+v@2 recebe 1
+v@3 recebe 6
+mostre[soma_de[v], " ", maior_de[v], " ", menor_de[v], " ", media_de[v] com 1 casa]
+mostre[tamanho[v], " posições, de ", primeiro_indice[v], " até ", ultimo_indice[v]]
+mostre[comprimento[quem], " ", absoluto[-3], " ", inteiro_de[3.9], " ", x &gt; 0]</code></pre>
+<p class="pequeno">Com a entrada <code>7 2.25 Ana</code>, a saída é:</p>
+<pre class="saida"><code>Digite um inteiro, um real e um nome: Olá, Ana! n = 7, raiz de x = 1.50
+20 9 1 5.0
+4 posições, de 0 até 3
+3 3 3 verdade</code></pre>
+
+<!-- ============================================================ -->
+<h2 class="quebra"><span class="item">Item IV</span>Sentenças de atribuição, controle e chamada</h2>
+<table>
+  <tr><th style="width:24%">Sentença</th><th>Forma</th></tr>
+  <tr><td>Atribuição</td><td><code>ALVO recebe EXPRESSÃO</code>, onde o alvo é uma variável, uma posição <code>v@i</code> ou um campo <code>p:c</code></td></tr>
+  <tr><td>Condicional</td><td><code>quando C &lt;&lt; ... &gt;&gt;</code>, seguido opcionalmente de <code>contrario quando C &lt;&lt; ... &gt;&gt;</code> (quantos forem necessários) e de <code>contrario &lt;&lt; ... &gt;&gt;</code></td></tr>
+  <tr><td>Repetição condicional</td><td><code>durante C &lt;&lt; ... &gt;&gt;</code>: repete enquanto <code>C</code> for <code>verdade</code></td></tr>
+  <tr><td>Repetição contada</td><td><code>conte VAR em INÍCIO até FIM &lt;&lt; ... &gt;&gt;</code>, com <code>pulando P</code> opcional antes do <code>&lt;&lt;</code></td></tr>
+  <tr><td>Interrupção de laço</td><td><code>basta</code>: dentro de um <code>durante</code> ou <code>conte</code>, encerra imediatamente o laço mais interno (em geral, dentro de um <code>quando</code>)</td></tr>
+  <tr><td>Chamada</td><td><code>nome[argumentos]</code>, com os argumentos separados por vírgula, como sentença (o resultado é descartado) ou dentro de expressão</td></tr>
+</table>
+
+<h3>Atribuição</h3>
+<pre class="qpo"><code>x é inteiro vale 0
+x recebe x + 10
+v é fileira 1 até 3 de inteiro
+v@1 recebe x * 2</code></pre>
+
+<h3>Condicional</h3>
+<p>O <code>contrario</code> pode vir na mesma linha do <code>&gt;&gt;</code> ou numa linha seguinte.</p>
+<pre class="qpo"><code>nota é real vale pegue_real[]
+quando nota &gt;= 7 &lt;&lt;
+    mostre["aprovado"]
+&gt;&gt; contrario quando nota &gt;= 4 &lt;&lt;
+    mostre["recuperação"]
+&gt;&gt; contrario &lt;&lt;
+    mostre["reprovado"]
+&gt;&gt;</code></pre>
+
+<h3>Repetição</h3>
+<p>Regras do <code>conte</code>:</p>
+<ul>
+  <li><code>INÍCIO</code> e <code>FIM</code> são expressões inteiras (real é erro; use <code>inteiro_de</code>), calculadas uma única vez, antes da primeira volta.</li>
+  <li>O passo <code>P</code> é um literal inteiro diferente de zero (com <code>-</code> para contar para trás); sem <code>pulando</code>, vale 1.</li>
+  <li>Com passo positivo, repete enquanto <code>VAR ≤ FIM</code>; com passo negativo, enquanto <code>VAR ≥ FIM</code>.
+  Por isso <code>conte i em 10 até 1</code> sem <code>pulando</code> não executa nenhuma vez.</li>
+  <li>A variável é criada pelo próprio <code>conte</code>: é inteira, só existe dentro do bloco e não pode receber atribuição.
+  Dois <code>conte</code> seguidos podem usar o mesmo nome; um <code>conte</code> dentro de outro precisa de nome diferente.</li>
+  <li>Cada volta de um laço executa o bloco de novo: uma declaração dentro dele é refeita a cada volta e, sem <code>vale</code>, volta ao valor inicial do tipo.</li>
+</ul>
+<p>Regras do <code>basta</code>: só pode aparecer dentro de um <code>durante</code> ou de um <code>conte</code> (também dentro de um <code>quando</code>
+que esteja no laço); fora de um laço, é erro. Dentro de uma receita, encerra apenas um laço da própria receita.</p>
+<pre class="qpo"><code>k é inteiro vale 1
+durante k &lt;= 3 &lt;&lt;
+    exiba[k, " "]                    <span class="c"># 1 2 3</span>
+    k recebe k + 1
+&gt;&gt;
+mostre[]
+
+conte i em 1 até 5 &lt;&lt;
+    exiba[i * i, " "]                <span class="c"># 1 4 9 16 25</span>
+&gt;&gt;
+mostre[]
+
+conte i em 10 até 1 pulando -3 &lt;&lt;
+    exiba[i, " "]                    <span class="c"># 10 7 4 1</span>
+&gt;&gt;
+mostre[]
+
+soma é inteiro vale 0
+durante .nao. acabou[] &lt;&lt;             <span class="c"># lê até a entrada acabar ou aparecer um negativo</span>
+    valor é inteiro vale pegue_inteiro[]
+    quando valor &lt; 0 &lt;&lt; basta &gt;&gt;
+    soma recebe soma + valor
+&gt;&gt;
+mostre["Soma: ", soma]</code></pre>
+
+<h3>Chamada de função</h3>
+<pre class="qpo"><code>receita linha &lt;&lt;
+    mostre["----------"]
+&gt;&gt;
+receita dobro usa n é inteiro dá inteiro &lt;&lt;
+    devolva n * 2
+&gt;&gt;
+linha[]                              <span class="c"># chamada como sentença</span>
+y é inteiro vale dobro[21]           <span class="c"># chamada dentro de expressão: 42</span>
+mostre[dobro[y] + 1]                 <span class="c"># 85</span></code></pre>
+
+<!-- ============================================================ -->
+<h2 class="quebra"><span class="item">Item V</span>Funções, variáveis locais e globais, constantes</h2>
+<table>
+  <tr><th style="width:22%">Construção</th><th>Forma e regras</th></tr>
+  <tr><td>Declaração de função</td><td><code>receita NOME usa p1 é T1, p2 é T2 dá TIPO exige C &lt;&lt; corpo &gt;&gt;</code>. As partes <code>usa ...</code>, <code>dá TIPO</code> e <code>exige C</code> são opcionais, nessa ordem. Sem <code>dá</code>, a receita é um procedimento (não devolve valor).</td></tr>
+  <tr><td>Retorno</td><td><code>devolva EXPRESSÃO</code> numa receita com <code>dá</code>; <code>devolva</code> sozinho num procedimento. O tipo devolvido é básico ou tipo com faixa (não se devolve fileira nem ficha). Uma receita com <code>dá</code> precisa ter pelo menos um <code>devolva</code>; se a execução chegar ao fim do corpo sem passar por um, ela devolve o valor inicial do tipo. Um inteiro devolvido numa receita <code>dá real</code> é convertido. <code>devolva</code> sem expressão numa receita com <code>dá</code>, ou com expressão num procedimento, é erro.</td></tr>
+  <tr><td>Exigência <span class="insp">conceito do Ada</span></td><td><code>exige C</code> declara uma pré-condição: <code>C</code> é uma expressão lógica sobre os parâmetros e as globais, verificada a cada chamada, antes do corpo. Se for <code>mentira</code>, o programa para com uma mensagem que indica a receita e a linha da chamada. A exigência não desvia o fluxo: quem quiser evitar a parada testa a condição antes de chamar.</td></tr>
+  <tr><td>Parâmetros</td><td>Tipos básicos e tipos com faixa passam <b>por valor</b>. Fileiras e fichas passam <b>por referência</b> (a receita pode alterá-las). Para devolver mais de um resultado, a receita pode preencher uma fileira ou ficha recebida.</td></tr>
+  <tr><td>Chamada</td><td>O número de argumentos é igual ao de parâmetros. Cada argumento tem o tipo do parâmetro (inteiro é aceito onde se espera real). Uma fileira só é aceita se tiver a mesma faixa de índices e o mesmo tipo de elemento; uma ficha, se for da mesma ficha. A faixa de uma fileira é comparada pelo valor (<code>1 até TAM</code>, com <code>TAM</code> fixo em 8, é igual a <code>1 até 8</code>). Um argumento passado por referência precisa ser uma variável, posição ou campo. Os argumentos e operandos são avaliados da esquerda para a direita. Um procedimento não pode ser usado dentro de expressão. Um parâmetro por valor pode receber atribuição, sem afetar quem chamou.</td></tr>
+  <tr><td>Variável global</td><td>Declarada no nível do arquivo, fora de qualquer <code>&lt;&lt; &gt;&gt;</code>. É visível do ponto da declaração em diante, inclusive dentro das receitas escritas depois dela no texto. Existe desde o início do programa com o valor inicial do tipo; o <code>vale</code> é calculado quando a execução chega à linha da declaração.</td></tr>
+  <tr><td>Variável local</td><td>Declarada dentro de um bloco <code>&lt;&lt; &gt;&gt;</code>. Vale naquele bloco e nos blocos internos. Parâmetros são locais da receita. Um nome declarado num bloco não pode repetir o de outra local ou parâmetro visível; ele só pode esconder uma global de mesmo nome. A variável do <code>conte</code> segue a mesma regra.</td></tr>
+  <tr><td>Constante</td><td><code>NOME é TIPO fixo em LITERAL</code>, global ou local, de tipo básico; o literal é do tipo declarado (inteiro é aceito em real) e, se numérico, pode ter <code>-</code>. A constante tem seu valor desde o início do programa. Atribuir a uma constante é erro.</td></tr>
+  <tr><td>Nomes</td><td>Variáveis, constantes, receitas, fichas e tipos com faixa compartilham um único espaço de nomes no nível do arquivo; cada ficha tem seu próprio espaço de nomes de campos. Uma receita só enxerga as globais declaradas antes dela no texto; um parâmetro pode ter o nome de uma global declarada depois. Parâmetros, campos ou receitas repetidos são erro.</td></tr>
+  <tr><td>Ordem e recursão</td><td>Receitas são declaradas no nível do arquivo, podem ser chamadas antes da linha em que aparecem e podem ser recursivas. <code>devolva</code> fora de receita é erro.</td></tr>
+</table>
+
+<pre class="qpo"><code>TAXA é real fixo em 0.10                 <span class="c"># constante global</span>
+total_desconto é real vale 0             <span class="c"># variável global</span>
+tipo Nota é real de 0.0 até 10.0
+
+ficha Produto &lt;&lt;
+    nome é texto
+    preco é real
+&gt;&gt;
+
+receita aplica_desconto usa p é Produto dá real exige p:preco &gt; 0 &lt;&lt;   <span class="c"># ficha por referência</span>
+    LIMITE é real fixo em 50.0                         <span class="c"># constante local</span>
+    desconto é real vale p:preco * TAXA                <span class="c"># variável local</span>
+    quando desconto &gt; LIMITE &lt;&lt;
+        desconto recebe LIMITE
+    &gt;&gt;
+    total_desconto recebe total_desconto + desconto    <span class="c"># altera a global</span>
+    devolva p:preco - desconto
+&gt;&gt;
+
+receita aprovados usa v é fileira 1 até 5 de Nota, corte é Nota dá inteiro &lt;&lt;
+    total é inteiro vale 0
+    conte i em 1 até 5 &lt;&lt;
+        quando v@i &gt;= corte &lt;&lt; total recebe total + 1 &gt;&gt;
+    &gt;&gt;
+    devolva total
+&gt;&gt;
+
+receita fatorial usa n é inteiro dá inteiro exige n &gt;= 0 &lt;&lt;    <span class="c"># recursiva</span>
+    quando n &lt;= 1 &lt;&lt; devolva 1 &gt;&gt;
+    devolva n * fatorial[n - 1]
+&gt;&gt;
+
+receita relatorio &lt;&lt;                                   <span class="c"># procedimento, sem parâmetros</span>
+    mostre["Desconto acumulado: ", total_desconto]
+&gt;&gt;
+
+item é Produto
+item:nome recebe "Monitor"
+item:preco recebe 900.0
+mostre[item:nome, " sai por ", aplica_desconto[item]]  <span class="c"># Monitor sai por 850.00</span>
+relatorio[]                                            <span class="c"># Desconto acumulado: 50.00</span>
+mostre["5! = ", fatorial[5]]                           <span class="c"># 5! = 120</span>
+notas é fileira 1 até 5 de Nota
+notas@1 recebe 8.0
+notas@2 recebe 6.5
+notas@3 recebe 9.0
+mostre["Aprovados: ", aprovados[notas, 7.0]]           <span class="c"># Aprovados: 2</span></code></pre>
+
+<h3>Erros de execução</h3>
+<p>Alguns erros só podem ser detectados com o programa rodando. Nesses casos o programa para, escreve a mensagem com a linha
+e termina com código 1:</p>
+<pre class="saida"><code>Erro de execução na linha 7: índice 11 fora da faixa 1 até 10 da fileira 'notas'
+Erro de execução na linha 4: valor 12.50 fora da faixa 0.00 até 10.00 do tipo 'Nota'
+Erro de execução na linha 9: exigência de 'fatorial' não atendida
+Erro de execução na linha 3: divisão por zero
+Erro de execução na linha 5: raiz de número negativo
+Erro de execução na linha 2: entrada inválida</code></pre>
+
+<!-- ============================================================ -->
+<h2 class="quebra">Apêndice A — Gramática (EBNF)</h2>
+<p class="pequeno">Notação: <code>X*</code> zero ou mais, <code>X?</code> opcional, <code>|</code> alternativa, <code>NL</code> quebra de linha. Cada palavra reservada
+acentuada aceita também a forma sem acento (<code>é</code>/<code>eh</code>, <code>dá</code>/<code>da</code>, <code>até</code>/<code>ate</code>,
+<code>contrário</code>/<code>contrario</code>, <code>lógico</code>/<code>logico</code>). A gramática completa para o ANTLR 4 acompanha este documento
+(<code>QuipoLexer.g4</code> e <code>QuipoParser.g4</code>).</p>
+<pre><code>programa    → NL* ( item ( NL+ item )* )? NL*
+item        → declTipo | declFicha | declReceita | sentenca
+declTipo    → 'tipo' ID 'é' ( 'inteiro' | 'real' ) 'de' limiteNum 'até' limiteNum
+limiteNum   → '-'? ( INT | REAL ) | ID
+declFicha   → 'ficha' ID '&lt;&lt;' NL* campo ( NL+ campo )* NL* '&gt;&gt;'
+campo       → ID 'é' tipo
+declReceita → 'receita' ID ( 'usa' param ( ',' param )* )? ( 'dá' tipoRetorno )?
+              ( 'exige' expr )? bloco
+param       → ID 'é' tipo
+tipoRetorno → tipoBasico | ID
+bloco       → '&lt;&lt;' NL* ( sentenca ( NL+ sentenca )* )? NL* '&gt;&gt;'
+
+sentenca    → declaracao | atribuicao | chamada | condicional | durante | conte
+            | interrupcao | retorno
+declaracao  → ID 'é' tipo ( 'vale' expr | 'fixo' 'em' literal )?
+literal     → '-'? ( INT | REAL ) | TEXTO | 'verdade' | 'mentira'
+tipo        → tipoBasico | 'fileira' limite 'até' limite 'de' ( tipoBasico | ID ) | ID
+limite      → '-'? INT | ID
+tipoBasico  → 'inteiro' | 'real' | 'texto' | 'logico'
+atribuicao  → alvo 'recebe' expr
+alvo        → ID seletor*
+seletor     → '@' ( '-'? INT | ID | '(' expr ')' ) | ':' ID
+condicional → 'quando' expr bloco ( NL* 'contrario' ( condicional | bloco ) )?
+durante     → 'durante' expr bloco
+conte       → 'conte' ID 'em' expr 'até' expr ( 'pulando' '-'? INT )? bloco
+interrupcao → 'basta'
+retorno     → 'devolva' expr?
+chamada     → ID '[' ( argumento ( ',' argumento )* )? ']'
+argumento   → expr ( 'com' INT ( 'casas' | 'casa' ) )?
+
+expr        → ou
+ou          → e ( '.ou.' e )*
+e           → nao ( '.e.' nao )*
+nao         → '.nao.' nao | igualdade
+igualdade   → relacional ( ( '=' | '~=' ) relacional )?
+relacional  → aditiva ( ( '&lt;' | '&lt;=' | '&gt;' | '&gt;=' ) aditiva )?
+aditiva     → mult ( ( '+' | '-' ) mult )*
+mult        → unaria ( ( '*' | '/' | 'quociente' | 'resto' ) unaria )*
+unaria      → '-' unaria | potencia
+potencia    → posfixa ( '^' unaria )?
+posfixa     → primaria seletor*
+primaria    → INT | REAL | TEXTO | 'verdade' | 'mentira' | chamada | ID | '(' expr ')'</code></pre>
+
+<!-- ============================================================ -->
+<h2 class="quebra">Apêndice B — Originalidade</h2>
+<p>A Quipo empresta <b>conceitos</b> do Fortran (faixa de índices, reduções, casas decimais) e do Ada (tipo com faixa, pré-condição), mas os escreve com palavras e formas próprias. Não há <code>DO</code>, <code>SUM(...)</code>,
+<code>FORMAT</code>, <code>range A..B</code>, <code>exit when</code> nem <code>Pre =&gt;</code>. A tabela mostra, item por item,
+as construções e a relação de cada uma com linguagens conhecidas.</p>
+<table>
+  <tr><th style="width:8%">Item</th><th style="width:44%">Construções da Quipo</th><th>Relação com linguagens conhecidas</th></tr>
+  <tr><td>Geral</td><td>Seção 2: uma sentença por linha, blocos <code>&lt;&lt; &gt;&gt;</code>, faixa <code>A até B</code>, comentário <code>#</code></td><td>Convenções da linguagem inteira, fora dos itens, usadas do mesmo jeito em todos eles.</td></tr>
+  <tr><td>I</td><td><code>x é T vale v</code>, <code>fileira A até B de T</code>, <code>ficha N &lt;&lt; &gt;&gt;</code>, <code>tipo N é inteiro de A até B</code>, <code>v@i</code>, <code>p:campo</code>, <code>verdade</code>/<code>mentira</code></td><td>Os nomes dos tipos em português vêm do próprio enunciado. Nenhuma linguagem conhecida declara com "é … vale" nem indexa com <code>@</code>. O <code>:</code> só acessa campo de registro (não chama método, como em Lua).</td></tr>
+  <tr><td>II</td><td><code>.e.</code>, <code>.ou.</code>, <code>.nao.</code>, <code>~=</code>, <code>^</code>, <code>quociente</code>, <code>resto</code>, <code>=</code> só como comparação, <code>/</code> sempre real</td><td>Os operadores lógicos entre pontos seguem o padrão do Fortran (<code>.AND.</code>, <code>.OR.</code>, <code>.NOT.</code>), com palavras em português; é o único item em que a forma do Fortran aparece. Operadores em palavra (<code>quociente</code>, <code>resto</code>) são próprios; <code>^</code> e <code>/</code> real seguem a notação da matemática.</td></tr>
+  <tr><td>III</td><td><code>mostre</code>, <code>exiba</code>, <code>pegue_inteiro</code>/<code>real</code>/<code>texto</code>, <code>acabou</code>, <code>soma_de</code>, <code>media_de</code>, <code>maior_de</code>, <code>menor_de</code>, <code>produto_de</code>, <code>primeiro_indice</code>, <code>com N casas</code></td><td>Nomes e formatação próprios: não são <code>print</code>, <code>printf</code>, <code>leia</code>, <code>escreva</code>, <code>input</code>, <code>writeln</code>, <code>SUM</code>, <code>MAXVAL</code> nem <code>FORMAT</code>. A forma de chamada não pertence a este item: é a regra única definida no item IV.</td></tr>
+  <tr><td>IV</td><td><code>recebe</code>, <code>quando … contrario</code>, <code>durante</code>, <code>conte i em a até b pulando p</code>, <code>basta</code>, chamada <code>f[x]</code></td><td>A chamada com colchetes lembra a Wolfram Language e é definida só aqui; os itens III e V apenas a usam. O laço contado percorre uma faixa, ideia comum a muitas linguagens, com palavras próprias; a interrupção é a palavra <code>basta</code>.</td></tr>
+  <tr><td>V</td><td><code>receita f usa p é T dá T exige C &lt;&lt; devolva x &gt;&gt;</code>, <code>fixo em</code>, global pela posição no arquivo</td><td>Sem <code>def</code>, <code>function</code>, <code>func</code>, <code>procedure</code>, <code>return</code> nem parênteses na declaração. A exigência traz o conceito de pré-condição do Ada com palavra própria.</td></tr>
+</table>
+
+<!-- ============================================================ -->
+<h2>Apêndice C — Armadilhas comuns</h2>
+<p>Construções de outras linguagens que <b>não</b> funcionam na Quipo, e como escrevê-las:</p>
+<table>
+  <tr><th style="width:34%">Não escreva</th><th style="width:34%">Escreva</th><th>Por quê</th></tr>
+  <tr><td><code>x = 5</code>, <code>x := 5</code></td><td><code>x recebe 5</code></td><td><code>=</code> só compara</td></tr>
+  <tr><td><code>x é inteiro = 5</code></td><td><code>x é inteiro vale 5</code></td><td>valor inicial usa <code>vale</code></td></tr>
+  <tr><td><code>v[1]</code></td><td><code>v@1</code></td><td><code>v[1]</code> seria a chamada de uma receita <code>v</code></td></tr>
+  <tr><td><code>v@i+1</code> (querendo a posição i+1)</td><td><code>v@(i + 1)</code></td><td><code>v@i + 1</code> é <code>(v@i) + 1</code></td></tr>
+  <tr><td><code>fileira 1..10 de real</code>, <code>fileira de 10 real</code></td><td><code>fileira 1 até 10 de real</code></td><td>faixas usam <code>até</code></td></tr>
+  <tr><td><code>print(x)</code>, <code>mostre(x)</code></td><td><code>mostre[x]</code></td><td>chamadas usam colchetes</td></tr>
+  <tr><td><code>a &gt; 0 e b &gt; 0</code>, <code>&amp;&amp;</code>, <code>||</code>, <code>!</code>, <code>not</code></td><td><code>a &gt; 0 .e. b &gt; 0</code>, <code>.ou.</code>, <code>.nao.</code></td><td>operadores lógicos ficam entre pontos</td></tr>
+  <tr><td><code>==</code>, <code>!=</code></td><td><code>=</code>, <code>~=</code></td><td></td></tr>
+  <tr><td><code>{ ... }</code></td><td><code>&lt;&lt; ... &gt;&gt;</code></td><td>blocos usam <code>&lt;&lt; &gt;&gt;</code></td></tr>
+  <tr><td><code>else</code>, <code>senao</code></td><td><code>contrario</code></td><td></td></tr>
+  <tr><td><code>for i in range(10)</code></td><td><code>conte i em 1 até 10</code></td><td>a faixa inclui os dois extremos</td></tr>
+  <tr><td><code>break</code></td><td><code>basta</code></td><td>sozinho na linha, em geral dentro de um <code>quando</code></td></tr>
+  <tr><td><code>return x</code></td><td><code>devolva x</code></td><td></td></tr>
+  <tr><td><code>"total: " + n</code></td><td><code>mostre["total: ", n]</code></td><td>não há concatenação; <code>mostre</code> aceita vários valores</td></tr>
+  <tr><td><code>mostre[3,14]</code> (querendo 3,14)</td><td><code>mostre[3.14]</code></td><td>a vírgula separa argumentos</td></tr>
+  <tr><td><code>a; b</code> na mesma linha</td><td>uma sentença por linha</td><td>não existe <code>;</code></td></tr>
+  <tr><td><code>x % 2</code></td><td><code>x resto 2</code></td><td></td></tr>
+  <tr><td><code>receita</code>, <code>resto</code>, <code>tipo</code>, <code>texto</code>, <code>casa</code>, <code>tamanho</code>, <code>acabou</code> como nome</td><td><code>faturamento</code>, <code>sobra</code>, <code>categoria</code>, <code>frase</code>, <code>n_casas</code>, <code>tam</code>, <code>fim_dados</code></td><td>palavras reservadas e nativas não são nomes de variável; <code>media</code> e <code>soma</code> são livres (as nativas são <code>media_de</code> e <code>soma_de</code>)</td></tr>
+  <tr><td><code>1.5e3</code></td><td><code>1500.0</code></td><td>não há notação científica</td></tr>
+  <tr><td><code>nome é texto vale pegue_texto[]</code> (para "Ana Lima")</td><td>duas leituras, uma por palavra</td><td><code>pegue_texto</code> lê uma única palavra</td></tr>
+</table>
+<p class="pequeno">Os símbolos <code>== != &amp;&amp; || ! ~ /\ \/ { } ; := % ..</code> são reconhecidos pelo compilador só para gerar um erro léxico com a sugestão correta.</p>
+
+</body>
+</html>

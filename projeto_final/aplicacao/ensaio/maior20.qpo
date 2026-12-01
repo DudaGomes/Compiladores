@@ -1,0 +1,9 @@
+MAX_NUMEROS é inteiro fixo em 20
+maior é inteiro vale 0
+conte i em 1 até MAX_NUMEROS <<
+    n é inteiro vale pegue_inteiro[]
+    quando i = 1 .ou. n > maior <<
+        maior recebe n
+    >>
+>>
+mostre["Maior: ", maior]

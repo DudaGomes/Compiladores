@@ -1,0 +1,37 @@
+# Análise de crédito: operadores de comparação e lógicos
+# < <= > >= = ~=   e   .e. .ou. .nao.
+
+renda é real vale 3500.0
+divida é real vale 1200.5
+idade é inteiro vale 17
+nome é texto vale "Bruno"
+cadastrado é logico vale verdade
+
+# comparações entre números (inteiro com real é aceito)
+mostre["renda > divida: ", renda > divida]
+mostre["renda < divida: ", renda < divida]
+mostre["renda >= 3500: ", renda >= 3500, "  divida <= 1200: ", divida <= 1200]
+mostre["idade >= 18: ", idade >= 18, "  idade <= 17: ", idade <= 17]
+mostre["idade = 17: ", idade = 17, "  idade ~= 17: ", idade ~= 17, "  idade = 17.0: ", idade = 17.0]
+
+# textos são comparados pelo conteúdo, na ordem dos bytes ('Z' vem antes de 'a')
+mostre["textos: ", nome = "Bruno", " ", nome ~= "bruno", " ", "Ana" < "Bruno", " ", "abc" >= "abd", " ", "Zeca" > "ana"]
+
+# lógicos podem ser comparados com = e ~=
+mostre["cadastrado = verdade: ", cadastrado = verdade]
+
+# precedência: comparações, depois .nao., depois .e., por último .ou.
+maior é logico vale idade >= 18
+aprovado é logico vale maior .e. renda > 2 * divida .ou. cadastrado .e. .nao. maior
+mostre["maior de idade: ", maior, "  aprovado: ", aprovado]
+mostre["verdade .ou. verdade .e. mentira = ", verdade .ou. verdade .e. mentira]
+mostre["(verdade .ou. verdade) .e. mentira = ", (verdade .ou. verdade) .e. mentira]
+
+# .nao. a > b vale .nao. (a > b); depois de '=' a negação vai entre parênteses
+mostre[.nao. renda > divida, " ", .nao. (maior .ou. cadastrado), " ", maior = (.nao. cadastrado)]
+mostre[".não. maior: ", .não. maior]
+
+# curto-circuito: o lado direito não é avaliado (não há divisão por zero)
+zero é inteiro vale 0
+mostre["e: ", zero ~= 0 .e. 10 quociente zero > 1]
+mostre["ou: ", zero = 0 .ou. 10 quociente zero > 1]

@@ -1,0 +1,4 @@
+# Recibo: não existe concatenação de texto com '+'
+total é real vale 48.0
+recibo é texto vale "Total: " + total
+mostre[recibo]

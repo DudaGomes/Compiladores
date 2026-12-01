@@ -1,0 +1,4 @@
+# Controle de maioridade: a comparação usa '=', não '=='
+idade é inteiro vale pegue_inteiro[]
+maior é logico vale idade == 18
+mostre["Tem 18 anos? ", maior]

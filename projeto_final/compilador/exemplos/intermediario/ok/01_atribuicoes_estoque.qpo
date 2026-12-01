@@ -1,0 +1,34 @@
+# controle de estoque: atribuição em variável, em posição de fileira e em campo de ficha
+ficha Produto <<
+    nome é texto
+    preco é real
+    estoque é inteiro
+    vendas é fileira 1 até 3 de inteiro
+>>
+p é Produto
+p:nome recebe "Caneta"
+p:preco recebe 2.5
+p:estoque recebe 100
+p:vendas@1 recebe 12
+p:vendas@2 recebe 30
+p:vendas@3 recebe p:vendas@1 + 5
+total é inteiro
+total recebe p:vendas@1 + p:vendas@2 + p:vendas@3
+p:estoque recebe p:estoque - total
+faturamento é real vale 0
+faturamento recebe total * p:preco
+dias é fileira 1 até 3 de real
+dias@1 recebe p:vendas@1 * p:preco
+i é inteiro vale 2
+dias@i recebe p:vendas@i * p:preco
+dias@(i + 1) recebe dias@1 + dias@i
+estoque_baixo é logico
+estoque_baixo recebe p:estoque < 60
+mostre["Produto: ", p:nome]
+mostre["Vendidos: ", total, "  Estoque: ", p:estoque]
+mostre["Faturamento: ", faturamento]
+mostre["Valor por dia: ", dias@1, " ", dias@2, " ", dias@3 com 1 casa]
+mostre["Estoque baixo? ", estoque_baixo]
+i recebe i * 10 - 3
+p:preco recebe 3            # inteiro guardado em campo real vira 3.0
+mostre["i = ", i, ", novo preço = ", p:preco]

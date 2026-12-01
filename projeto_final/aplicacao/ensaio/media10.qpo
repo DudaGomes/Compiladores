@@ -1,0 +1,8 @@
+# Média de 10 números reais lidos da entrada padrão
+soma é real vale 0.0
+conte i em 1 até 10 <<
+    x é real vale pegue_real[]
+    soma recebe soma + x
+>>
+media é real vale soma / 10
+mostre["Média: ", media com 2 casas]

@@ -1,0 +1,16 @@
+Pares de 0 a 10: 0 2 4 6 8 10
+Contagem regressiva: 15 10 5 0
+Pulando 4 de 1 até 10: 1 5 9
+De -3 até 3 pulando 3: -3 0 3
+Voltas em faixas vazias: 0
+Faixa de um só valor: 3
+Voltas com limite n * 2: 6 (n terminou em 9)
+Tabuada:
+1 2 3 4
+2 4 6 8
+3 6 9 12
+Triângulo:
+*
+**
+***
+****

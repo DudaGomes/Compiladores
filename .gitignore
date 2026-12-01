@@ -1,0 +1,12 @@
+# sistema
+.DS_Store
+._*
+
+# Python
+__pycache__/
+*.pyc
+
+# saídas do compilador Quipo (executáveis e IR gerados ao compilar)
+*.ll
+compilador/programa
+projeto_final/compilador/programa

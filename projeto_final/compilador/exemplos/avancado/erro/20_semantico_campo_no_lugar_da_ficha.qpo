@@ -1,0 +1,13 @@
+# Erro semântico: o parâmetro é a ficha Ponto, mas o argumento q:x é um real
+ficha Ponto <<
+    x é real
+    y é real
+>>
+
+receita move usa p é Ponto, dx é real <<
+    p:x recebe p:x + dx
+>>
+
+q é Ponto
+move[q, 1.0]
+move[q:x, 1.0]

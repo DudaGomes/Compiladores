@@ -1,0 +1,3 @@
+# Tamanho do lote: 'tamanho' é uma função nativa e não pode ser nome de variável
+tamanho é inteiro vale 12
+mostre["Lote com ", tamanho, " unidades"]

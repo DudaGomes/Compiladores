@@ -1,0 +1,7 @@
+# Erro sintático: a chamada de receita usa colchetes, não parênteses
+receita dobro usa n é inteiro dá inteiro <<
+    devolva n * 2
+>>
+
+x é inteiro vale dobro(21)
+mostre[x]

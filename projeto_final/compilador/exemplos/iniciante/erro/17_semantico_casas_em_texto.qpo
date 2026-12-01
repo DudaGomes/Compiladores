@@ -1,0 +1,4 @@
+# Etiqueta de produto: 'com N casas' só vale para números
+produto é texto vale "Arroz"
+preco é real vale 24.9
+mostre[produto com 2 casas, ": ", preco]

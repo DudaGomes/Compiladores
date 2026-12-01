@@ -1,0 +1,6 @@
+# Erro léxico: '&&' não existe na Quipo (o 'e' lógico é .e.)
+receita entre usa x é inteiro, a é inteiro, b é inteiro dá logico <<
+    devolva x >= a && x <= b
+>>
+
+mostre[entre[5, 1, 10]]

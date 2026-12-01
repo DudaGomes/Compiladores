@@ -1,0 +1,6 @@
+# Erro sintático: os parâmetros não vão entre parênteses
+receita soma usa (a é inteiro, b é inteiro) dá inteiro <<
+    devolva a + b
+>>
+
+mostre[soma[2, 3]]

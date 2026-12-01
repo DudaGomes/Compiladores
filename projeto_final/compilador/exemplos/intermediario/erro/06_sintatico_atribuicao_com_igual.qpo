@@ -1,0 +1,7 @@
+# acumula o total de vendas: atribuição escrita com '='
+total é inteiro
+conte i em 1 até 3 <<
+    venda é inteiro vale pegue_inteiro[]
+    total = total + venda
+>>
+mostre[total]

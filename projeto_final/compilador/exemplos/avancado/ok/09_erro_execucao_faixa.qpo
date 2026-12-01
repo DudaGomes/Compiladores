@@ -1,0 +1,12 @@
+# Termina com erro de execução: o valor devolvido sai da faixa do tipo.
+tipo Percentual é inteiro de 0 até 100
+
+receita aumenta usa p é Percentual, extra é inteiro dá Percentual <<
+    devolva p + extra
+>>
+
+a é Percentual vale 40
+a recebe aumenta[a, 30]
+mostre["a = ", a]
+a recebe aumenta[a, 50]
+mostre["não chega aqui"]

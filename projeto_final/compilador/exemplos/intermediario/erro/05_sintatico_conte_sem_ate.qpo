@@ -1,0 +1,6 @@
+# média de 10 notas: a faixa do conte foi escrita com 'a' em vez de 'até'
+soma é real
+conte i em 1 a 10 <<
+    soma recebe soma + pegue_real[]
+>>
+mostre["Média: ", soma / 10]

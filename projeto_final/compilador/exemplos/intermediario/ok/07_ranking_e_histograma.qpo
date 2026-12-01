@@ -1,0 +1,47 @@
+# ordena uma turma pela nota e monta um histograma (laços que processam fileiras)
+ficha Aluno <<
+    nome é texto
+    nota é real
+>>
+N é inteiro fixo em 6
+turma é fileira 1 até N de Aluno
+conte i em 1 até N <<
+    turma@i:nome recebe pegue_texto[]
+    turma@i:nota recebe pegue_real[]
+>>
+# ordenação pelo método da bolha, trocando as fichas campo a campo
+conte i em 1 até N - 1 <<
+    conte j em 1 até N - i <<
+        quando turma@j:nota < turma@(j + 1):nota <<
+            tn é texto vale turma@j:nome
+            tr é real vale turma@j:nota
+            turma@j:nome recebe turma@(j + 1):nome
+            turma@j:nota recebe turma@(j + 1):nota
+            turma@(j + 1):nome recebe tn
+            turma@(j + 1):nota recebe tr
+        >>
+    >>
+>>
+mostre["Classificação:"]
+conte i em 1 até N <<
+    mostre[i, "º ", turma@i:nome, " ", turma@i:nota com 1 casa]
+>>
+# histograma: 5 classes de 2 pontos, índices 0 até 4 (a nota 10 entra na última)
+classes é fileira 0 até 4 de inteiro
+conte i em 1 até N <<
+    c é inteiro vale inteiro_de[turma@i:nota / 2]
+    quando c > 4 << c recebe 4 >>
+    classes@c recebe classes@c + 1
+>>
+mostre["Histograma:"]
+conte c em 0 até 4 <<
+    exiba[c * 2, " a ", c * 2 + 2, ": "]
+    conte k em 1 até classes@c <<
+        exiba["#"]
+    >>
+    mostre[]
+>>
+# fileira com índices negativos
+desvio é fileira -2 até 2 de inteiro
+conte i em -2 até 2 << desvio@i recebe i * i >>
+mostre["Soma dos quadrados de -2 até 2: ", soma_de[desvio]]

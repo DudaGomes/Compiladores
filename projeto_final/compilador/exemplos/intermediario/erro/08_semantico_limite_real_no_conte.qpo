@@ -1,0 +1,6 @@
+# repete um número de vezes calculado por uma divisão (que sempre dá real)
+total é inteiro vale 20
+grupos é inteiro vale 4
+conte g em 1 até total / grupos <<
+    mostre["Grupo ", g]
+>>

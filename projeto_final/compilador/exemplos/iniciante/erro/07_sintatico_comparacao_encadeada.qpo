@@ -1,0 +1,4 @@
+# Validação de nota: comparações não se encadeiam
+nota é real vale pegue_real[]
+valida é logico vale 0 <= nota <= 10
+mostre["Nota válida? ", valida]

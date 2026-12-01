@@ -1,0 +1,49 @@
+# Vendas da semana: fileiras com faixa de índices e reduções prontas
+# (soma_de, produto_de, maior_de, menor_de, media_de, tamanho,
+#  primeiro_indice, ultimo_indice)
+
+DIAS é inteiro fixo em 7
+vendas é fileira 1 até DIAS de inteiro      # 7 posições, de 1 a 7
+
+# lê as vendas de cada dia da entrada
+conte d em 1 até DIAS <<
+    vendas@d recebe pegue_inteiro[]
+>>
+
+mostre["Total vendido: ", soma_de[vendas]]
+mostre["Produto das vendas: ", produto_de[vendas]]
+mostre["Maior: ", maior_de[vendas], "  Menor: ", menor_de[vendas]]
+mostre["Média: ", media_de[vendas], " (", media_de[vendas] com 1 casa, ")"]
+mostre["Posições: ", tamanho[vendas], ", de ", primeiro_indice[vendas], " até ", ultimo_indice[vendas]]
+
+# acesso a posições: literal, nome, constante e expressão entre parênteses
+i é inteiro vale 2
+mostre["vendas@i = ", vendas@i, "  vendas@(i + 1) = ", vendas@(i + 1), "  vendas@i + 1 = ", vendas@i + 1]
+mostre["último dia: ", vendas@DIAS, "  penúltimo: ", vendas@(DIAS - 1)]
+
+# fileira de real com índices negativos: desvio de temperatura em torno de zero
+desvio é fileira -3 até 3 de real           # todas as posições começam em 0.0
+desvio@-3 recebe -1.5
+desvio@-2 recebe -0.5
+desvio@0 recebe 2.0
+desvio@3 recebe 4.25
+k é inteiro vale 2
+mostre["desvio@-1 = ", desvio@-1, "  desvio@(-k) = ", desvio@(-k)]
+mostre["Soma: ", soma_de[desvio], "  Maior: ", maior_de[desvio], "  Menor: ", menor_de[desvio], "  Média: ", media_de[desvio]]
+mostre["Faixa: ", primeiro_indice[desvio], " até ", ultimo_indice[desvio], " (", tamanho[desvio], " posições)"]
+
+# produto de fatores de reajuste
+reajuste é fileira 1 até 3 de real
+reajuste@1 recebe 1.1
+reajuste@2 recebe 1.2
+reajuste@3 recebe 0.5
+mostre["Fator acumulado: ", produto_de[reajuste]]
+
+# fileiras de texto e de lógico
+nomes é fileira 0 até 2 de texto
+nomes@0 recebe "seg"
+nomes@2 recebe "qua"
+mostre[nomes@0, "|", nomes@1, "|", nomes@2]
+meta é fileira 1 até 2 de logico
+meta@2 recebe vendas@1 > 10
+mostre[meta@1, " ", meta@2]

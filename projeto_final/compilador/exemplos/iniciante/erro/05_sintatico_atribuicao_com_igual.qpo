@@ -1,0 +1,5 @@
+# Baixa de estoque: atribuição se faz com 'recebe'
+estoque é inteiro vale 40
+vendidos é inteiro vale 5
+estoque = estoque - vendidos
+mostre["Estoque: ", estoque]

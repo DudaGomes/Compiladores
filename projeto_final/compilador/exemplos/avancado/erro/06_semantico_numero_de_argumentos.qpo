@@ -1,0 +1,7 @@
+# Erro semântico: 'area' tem 2 parâmetros e recebe 3 argumentos
+receita area usa largura é real, altura é real dá real <<
+    devolva largura * altura
+>>
+
+mostre[area[2.0, 3.0]]
+mostre[area[2.0, 3.0, 4.0]]

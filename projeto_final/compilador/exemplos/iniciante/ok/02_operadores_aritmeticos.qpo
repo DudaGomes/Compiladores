@@ -1,0 +1,42 @@
+# Embalagem de pedidos: operadores aritméticos e precedência
+# + - * / quociente resto ^ e o - unário
+
+itens é inteiro vale 47
+por_caixa é inteiro vale 6
+preco é real vale 2.5
+
+# quociente e resto: divisão inteira
+caixas é inteiro vale itens quociente por_caixa      # 7
+soltos é inteiro vale itens resto por_caixa          # 5
+mostre["Caixas cheias: ", caixas, ", itens soltos: ", soltos]
+
+# '/' sempre resulta em real
+mostre["Itens por caixa: ", itens / por_caixa]
+mostre["Itens por caixa (4 casas): ", itens / por_caixa com 4 casas]
+mostre["8 / 2 = ", 8 / 2]
+
+# + - * entre inteiros dão inteiro; com um real, dão real
+mostre["Soma: ", itens + por_caixa, "  Diferença: ", itens - por_caixa, "  Produto: ", itens * por_caixa]
+mostre["Valor: ", itens * preco, "  Com frete: ", itens * preco + 10]
+
+# precedência: ^ antes de - unário, antes de * / quociente resto, antes de + -
+mostre["2 + 3 * 4 = ", 2 + 3 * 4]
+mostre["(2 + 3) * 4 = ", (2 + 3) * 4]
+mostre["7 - 2 * 3 + 1 = ", 7 - 2 * 3 + 1]
+mostre["10 - 4 - 3 = ", 10 - 4 - 3]                  # esquerda: (10 - 4) - 3
+mostre["10 / 4 * 2 = ", 10 / 4 * 2]                  # esquerda: (10 / 4) * 2
+mostre["2 ^ 3 ^ 2 = ", 2 ^ 3 ^ 2]                    # direita: 2 ^ (3 ^ 2)
+mostre["(2 ^ 3) ^ 2 = ", (2 ^ 3) ^ 2]
+mostre["2 * 3 ^ 2 = ", 2 * 3 ^ 2]
+mostre["-2 ^ 2 = ", -2 ^ 2]                          # -(2 ^ 2)
+mostre["(-2) ^ 2 = ", (-2) ^ 2]
+mostre["100 quociente 7 resto 4 = ", 100 quociente 7 resto 4]
+
+# quociente trunca em direção a zero; resto tem o sinal do dividendo
+mostre[-7 quociente 2, " ", -7 resto 2, " ", 7 quociente -2, " ", 7 resto -2]
+
+# potência com real, expoente negativo em base real, e 0 ^ 0
+mostre[2.0 ^ -1, " ", 1.5 ^ 2, " ", 0 ^ 0]
+
+# - unário em real e em expressão entre parênteses
+mostre[-preco, " ", -(itens - 50)]

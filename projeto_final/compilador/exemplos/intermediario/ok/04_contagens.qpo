@@ -1,0 +1,53 @@
+# contagens e tabelas: conte com passo padrão, pulando, faixa vazia e laços aninhados
+exiba["Pares de 0 a 10:"]
+conte i em 0 até 10 pulando 2 <<
+    exiba[" ", i]
+>>
+mostre[]
+exiba["Contagem regressiva:"]
+conte i em 15 até 0 pulando -5 <<
+    exiba[" ", i]
+>>
+mostre[]
+exiba["Pulando 4 de 1 até 10:"]
+conte i em 1 até 10 pulando 4 <<       # 1 5 9: o 10 não é alcançado
+    exiba[" ", i]
+>>
+mostre[]
+exiba["De -3 até 3 pulando 3:"]
+conte i em -3 até 3 pulando 3 << exiba[" ", i] >>
+mostre[]
+voltas é inteiro
+conte i em 10 até 1 <<                 # passo 1 com início maior que o fim: nenhuma volta
+    voltas recebe voltas + 1
+>>
+conte i em 1 até 5 pulando -1 <<       # passo negativo com início menor que o fim: nenhuma volta
+    voltas recebe voltas + 1
+>>
+mostre["Voltas em faixas vazias: ", voltas]
+conte i em 3 até 3 <<
+    mostre["Faixa de um só valor: ", i]
+>>
+# os limites são calculados uma única vez, antes da primeira volta
+n é inteiro vale 3
+c é inteiro
+conte i em 1 até n * 2 <<
+    n recebe n + 1
+    c recebe c + 1
+>>
+mostre["Voltas com limite n * 2: ", c, " (n terminou em ", n, ")"]
+mostre["Tabuada:"]
+conte lin em 1 até 3 <<
+    conte col em 1 até 4 <<
+        quando col > 1 << exiba[" "] >>
+        exiba[lin * col]
+    >>
+    mostre[]
+>>
+mostre["Triângulo:"]
+conte lin em 1 até 4 <<
+    conte j em 1 até lin <<
+        exiba["*"]
+    >>
+    mostre[]
+>>

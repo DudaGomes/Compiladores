@@ -1,0 +1,58 @@
+# Boletim escolar: tipos com faixa de valores (conceito do Ada) e fichas (registros)
+
+# tipos com faixa: os dois limites fazem parte da faixa
+tipo Nota é real de 0.0 até 10.0
+tipo Faltas é inteiro de 0 até 20
+tipo Ajuste é inteiro de -5 até 5              # faixa com limite negativo
+tipo Percentual é real de 0 até 100            # limites inteiros convertidos para real
+LIMITE_FALTAS é inteiro fixo em 15
+tipo Presenca é inteiro de 0 até LIMITE_FALTAS # limite dado por constante
+
+# ficha: um campo por linha (tipo básico, tipo com faixa ou fileira)
+ficha Aluno <<
+    nome é texto
+    faltas é Faltas
+    provas é fileira 1 até 3 de Nota
+    ativo é logico
+>>
+
+# cada campo começa com o valor inicial do seu tipo
+a é Aluno
+mostre["Novo aluno: [", a:nome, "] faltas ", a:faltas, ", prova 1: ", a:provas@1, ", ativo: ", a:ativo]
+
+a:nome recebe "Carla"
+a:faltas recebe 3
+a:provas@1 recebe 7.5
+a:provas@2 recebe 8.0
+a:provas@3 recebe 9.5
+a:ativo recebe verdade
+mostre[a:nome, ": média ", media_de[a:provas] com 1 casa, ", melhor ", maior_de[a:provas], ", faltas ", a:faltas]
+
+# sem 'vale', uma variável de tipo com faixa começa no limite inferior
+ajuste é Ajuste
+perc é Percentual
+mostre["Ajuste inicial: ", ajuste, "  Percentual inicial: ", perc]
+ajuste recebe ajuste + 7                       # -5 + 7 = 2, dentro da faixa
+
+# em expressões, o valor se comporta como o tipo-base
+n é Nota vale a:provas@1 + 1.0                 # 8.5
+mostre["Nota: ", n, "  em dobro: ", n * 2, "  ajuste: ", ajuste]
+
+pres é Presenca vale LIMITE_FALTAS             # 15: o limite superior está incluído
+p é Percentual vale 100
+mostre["Presenças: ", pres, "  Percentual: ", p com 0 casas]
+
+# fileira de fichas
+turma é fileira 1 até 2 de Aluno
+turma@1:nome recebe "Davi"
+turma@2:nome recebe "Elis"
+turma@2:provas@3 recebe 10.0
+turma@1:faltas recebe a:faltas + 2
+mostre[turma@1:nome, " tem ", turma@1:faltas, " faltas; ", turma@2:nome, " tirou ", turma@2:provas@3, " na prova 3"]
+
+# fileira de tipo com faixa nas reduções
+finais é fileira 1 até 3 de Nota
+finais@1 recebe 6.0
+finais@2 recebe 9.0
+finais@3 recebe 7.5
+mostre["Finais: soma ", soma_de[finais], ", menor ", menor_de[finais], ", média ", media_de[finais]]

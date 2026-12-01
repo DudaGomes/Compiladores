@@ -1,0 +1,5 @@
+# Divisão de tarefas: 'resto' é palavra reservada e não pode ser nome
+tarefas é inteiro vale 23
+pessoas é inteiro vale 4
+resto é inteiro vale tarefas resto pessoas
+mostre["Sobram ", resto, " tarefas"]

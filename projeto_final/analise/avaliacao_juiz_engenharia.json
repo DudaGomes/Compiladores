@@ -1,0 +1,125 @@
+{
+ "avaliacoes": [
+  {
+   "proposta": "originalidade (Quipo)",
+   "originalidade": 8.5,
+   "risco_penalidade_repeticao": "II: e/ou/nao vêm do Portugol, e =/<> do Pascal/BASIC/SQL. IV: senao, enquanto, repita e o padrão 'conte i de 1 ate 10' (que espelha o 'para i de 1 ate 10' do Portugol) também são Portugol. A defesa de que 'é só vocabulário português' é fraca, então o Portugol aparece em II e IV, com risco real de -0,2. A chamada com colchetes f[x] vem do Mathematica e aparece em IV e também em III, porque todas as nativas são chamadas como mostre[...]. O argumento de que 'a forma da chamada pertence ao IV' pode não convencer o professor, o que dá um segundo -0,2 possível. Pior caso: -0,4.",
+   "aprendizado_llm": 6.5,
+   "implementabilidade": 6.5,
+   "cobertura_requisitos": 9.5,
+   "falhas_graves": [
+    "Colisão léxica entre é e e. A proposta diz que 'toda palavra acentuada aceita a forma sem acento', mas a forma sem acento de 'é' é 'e', que é o operador AND. Uma LLM que tira o acento escreve 'x e inteiro.' e recebe erro sintático. O alias 'eh' não ajuda, porque a LLM não escreve 'eh' por conta própria.",
+    "Erro de IR confirmado com o clang 21 desta máquina: '@.fmt_lin = [11 x i8] c\" %255[^\\0A]\\00\"' tem 10 bytes, e o clang recusa com 'got type [10 x i8] but expected [11 x i8]'. É justamente o erro de contagem de bytes que a própria proposta aponta como risco.",
+    "A chamada usa colchetes em toda a linguagem, inclusive nas nativas (mostre[...], pegue_real[]). O erro mais provável da LLM é escrever mostre(...) ou real_de(5), o que dá erro sintático e custa -0,2 por algoritmo.",
+    "Na simulação, a LLM tende a pôr '.' depois de '>>' ('>>.'), porque a regra 'toda sentença termina em .' é forte, e a esquecer o '.' em blocos de uma linha ('<< devolva 1 >>').",
+    "Armadilha silenciosa: 'v@i-1' é lido como (v@i)-1. Num Fibonacci com fileira, uma LLM que escreva fib@i-1 compila e dá resultado errado sem nenhum erro.",
+    "Nomes comuns ficam reservados ou pré-declarados: resto, quociente, tamanho, de, em, da, e, ou, vezes. Uma LLM que declare 'tamanho é inteiro.' ou 'resto é inteiro.' recebe erro de compilação.",
+    "Relacionais e igualdade são associativos à esquerda no ANTLR, e a não associatividade fica por conta do semântico. Só que 'a = b = c' com operandos logico tem tipos válidos e passa sem erro.",
+    "A carga de implementação é alta para 5 dias: texto com strcmp, matriz, ficha dentro de fileira dentro de ficha, potência inteira por helper, curto-circuito com phi, mangling de identificadores acentuados, pegue_texto de linha inteira e verificação de limites."
+   ],
+   "melhores_ideias": [
+    "Usar '.' como terminador e '<< >>' como blocos acaba com o problema de NEWLINE da T07: a gramática não precisa de NEWLINE* em lugar nenhum.",
+    "Personalizar o ErrorListener para que a falta de PONTO seja reportada na linha do token anterior, e não na linha seguinte.",
+    "Dica semântica para v[i] quando v é fileira: 'use v@i'.",
+    "Fazer '/' sempre devolver real e deixar 'quociente' para a divisão inteira explícita, o que evita a média truncada.",
+    "Ler o fonte com sys.stdin.reconfigure(encoding='utf-8') e contar os literais em bytes UTF-8.",
+    "Gramática ANTLR 4 com expr left-recursive e precedência coerente: -2^2 = -(2^2), 2^3^2 = 512, nao abaixo das relacionais. A decisão entre sentenças é LL(2): ID seguido de EH/SAO/VIRG, de RECEBE/@/: ou de '['."
+   ]
+  },
+  {
+   "proposta": "llm (Caju)",
+   "originalidade": 4,
+   "risco_penalidade_repeticao": "É a proposta com maior risco. C/Java aparece em I (v[i] e o campo a.nome), em II (&&, ||, !, ==, !=, %), em III e IV (chamada f(x)) e em V (parâmetros entre parênteses f(a real), que é estilo C/Go). A própria auditoria diz que 'nenhum outro item usa sintaxe C', mas v[i], a.b e f(x) são sintaxe C. O Portugol/VisuAlg aparece em I ('vetor N de T', inteiro/real/logico) e em IV (enquanto, senao, repita). Na prática são duas linguagens repetidas em vários itens, o que pode render -0,4 a -0,6, além de nota baixa no critério 'quanto mais diferente, melhor'.",
+   "aprendizado_llm": 8.5,
+   "implementabilidade": 8.5,
+   "cobertura_requisitos": 9,
+   "falhas_graves": [
+    "Originalidade baixa e repetição de sintaxe conhecida (C e Portugol) em vários itens. Perde-se nota na especificação justamente onde o enunciado premia a diferença.",
+    "A auditoria não enxerga sintaxe C em I, III, IV e V. Na defesa, o professor aponta isso imediatamente.",
+    "Imprecisão na especificação: diz que '.5 e 5. são erro léxico', mas com essa gramática '5.' vira LIT_INTEIRO seguido de PONTO, ou seja, erro sintático.",
+    "'tamanho' e 'comprimento' ficam pré-declarados e é proibido redeclarar uma nativa. Uma LLM que use 'seja tamanho inteiro' recebe erro semântico.",
+    "A regra 'uso somente abaixo da declaração, também dentro de rotinas' impede que uma rotina definida no topo use uma global declarada mais abaixo. É restritiva, e a LLM pode violá-la sem perceber."
+   ],
+   "melhores_ideias": [
+    "Toda sentença começa por palavra reservada, exceto a chamada. A decisão é LL(1) e o parser é trivial.",
+    "O par '[:' ':]' como bloco não colide com nenhum outro token, porque não existe ':' sozinho.",
+    "Curto-circuito com um alloca i1 temporário em vez de phi. É mais simples no gerador e evita rastrear o bloco predecessor.",
+    "'repita N vezes com i', com contador somente leitura de 1 a N, casa com índice começando em 1.",
+    "Usar ? nas regras de igualdade e relacional implementa a não associatividade já na sintaxe ('a<b<c' vira erro sintático).",
+    "Aceitar 'NOVA_LINHA* SENAO', que dá tolerância a 'senao' na linha seguinte. Funciona porque o ALL(*) resolve com lookahead.",
+    "Prelúdio de leitura com scanf(' %d'), com a variável começando em 0. A IR da média já foi validada no clang 21 desta máquina."
+   ]
+  },
+  {
+   "proposta": "mescla (Mosaico)",
+   "originalidade": 6.5,
+   "risco_penalidade_repeticao": "O desenho é intencional, uma linguagem por item, mas ainda sobram repetições. Pascal aparece em II (div, mod, <>) e em V (grupos de parâmetros separados por ';'). Lua aparece em IV (se/entao/senaose/fim, que equivale a if/then/elseif/end) e em V (local). Isso dá duas possíveis observações, ou -0,4. Há ainda um efeito colateral: como cada item declara abertamente de onde 'pegou emprestado', o professor vê sintaxe conhecida em todos os itens, e o critério de originalidade cai.",
+   "aprendizado_llm": 4.5,
+   "implementabilidade": 6,
+   "cobertura_requisitos": 9.5,
+   "falhas_graves": [
+    "Não existe menos unário (é preciso usar '~'). Na simulação, a LLM tende a inicializar o maior com 'maior <- -999999' ou a escrever 'x * -1', e as duas formas dão erro sintático. Pior: 'x<-1' é sempre lido como atribuição, e '--' começa comentário, então 'a--b' some sem aviso.",
+    "São muitas regras para a LLM decorar: qualificador local/global/constante obrigatório, '::', 'fim' versus 'fim nome' igual ao cabeçalho, 'programa X eh ... fim X', '$' nas nativas, ';' entre grupos de parâmetros e 'percorra a |..| b como i repita'. Cada uma é uma fonte de -0,2.",
+    "'exiba(\"Media: \", m)' com parênteses, hábito comum de LLM, vira uma expressão entre parênteses com vírgula dentro, ou seja, erro sintático.",
+    "O laço 'de ... ate COND' tem condição de parada e não de continuação. Se a LLM inverter a condição, o laço fica infinito ou não executa, sem erro de compilação.",
+    "Ambiguidade na gramática: em 'EH NL+ bloco', o bloco é '(sentenca? NL)*', então as quebras de linha extras podem ser consumidas por NL+ ou por iterações vazias do bloco. O ANTLR resolve de forma gulosa, mas é ambiguidade real e aparece no modo de diagnóstico.",
+    "O token SENAOSE inclui espaços dentro dele ('senao' [ \\t]* 'se'). É um hack de lexer, e 'senao segundo' na mesma linha seria quebrado em 'senao se' + 'gundo'.",
+    "É o maior escopo das quatro: retorno de registro por valor, cópia de registro, '++' com malloc, $texto com snprintf, dois laços, unidades com nome e leitura com verificação de EOF. Fica arriscado para 01/dez."
+   ],
+   "melhores_ideias": [
+    "O prefixo '$' nas nativas tira todos os nomes utilitários do espaço de identificadores, sem colisão com tamanho, raiz etc., e deixa claro o que é nativa.",
+    "'aceite x' lê de acordo com o tipo declarado, sem a LLM precisar escolher uma função.",
+    "Corte de escopo explícito para o caso de o prazo apertar: vetores 1D, sem retorno de registro, '++' e $texto por último.",
+    "A especificação traz as mensagens de erro já no formato 'ERRO <TIPO> linha N:'.",
+    "Comparar com 'passo' constante permite fixar sle/sge em tempo de compilação."
+   ]
+  },
+  {
+   "proposta": "risco (Garimpo)",
+   "originalidade": 7.5,
+   "risco_penalidade_repeticao": "É a de menor risco. II: '~=' e '^' lembram Lua/MATLAB, e '/\\' e '\\/' são notação lógica (TLA+). III: pega/diz como sentenças lembram INPUT/PRINT do BASIC, e a aplicação prefixa sem parênteses lembra Haskell. IV: 'poe ... em' é HyperTalk, 'de 1 ate N' é parecido com Portugol e a chamada f(a,b) é C/Python. Nenhuma dessas linguagens aparece em dois itens, porque V usa 'com' sem parênteses. Restam dois riscos fracos: '=' como igualdade lembrar o BASIC, que já está no III, e '[ ]' como bloco em vários itens lembrar Smalltalk/Logo. No pior caso, -0,2.",
+   "aprendizado_llm": 6.5,
+   "implementabilidade": 8.5,
+   "cobertura_requisitos": 9,
+   "falhas_graves": [
+    "Palavras reservadas que a LLM usa como nome de variável: num, dec, tam, abs, resto, passo, cada, em, de. 'num é dec' é muito provável no algoritmo do maior entre 20 números e dá erro sintático.",
+    "O ID aceita só ASCII. Se a LLM escrever em português, 'média é dec' vira ID(m) E_TIPO ID(dia) E_TIPO DEC, com uma mensagem de erro sem sentido para quem lê, e 'número' vira erro léxico.",
+    "'nao' é o literal falso e a negação é '~'. Uma LLM que escreva 'durante nao achou [' recebe erro sintático.",
+    "Não há alias de 'é' para 'e', mesmo 'e' não sendo reservado na Garimpo. Uma LLM que tire o acento escreve 'x e dec' e recebe erro, embora fosse fácil aceitar essa forma.",
+    "Armadilha silenciosa: 'v@i-1' é lido como (v@i)-1, porque '@' só pega um átomo. Isso está documentado, mas compila sem aviso.",
+    "'^' sempre devolve dec, então 'poe 2 ^ 3 em n' com n do tipo num dá erro semântico. É uma pegadinha.",
+    "'/\\' e '\\/' sem curto-circuito: 'i <= tam v /\\ v@i > 0' avalia v@i mesmo quando i está fora da faixa e para com erro de execução.",
+    "Pequena imprecisão: a justificativa de que 'ERR_HABITO precisa vir antes de EQ/NOT' está errada (o lexema mais longo já garante '==' e '!='). Não causa dano."
+   ],
+   "melhores_ideias": [
+    "Maior reaproveitamento da T07: NEWLINE como terminador, escada de precedência por regras e o mesmo esqueleto programa/bloco.",
+    "Tokens de hábito (&&, ||, ==, !=, {, }, %, :=) reconhecidos no lexer para dar erro léxico com dica exata e linha.",
+    "'pega x' lê pelo tipo do alvo e 'diz a, b ...' imprime uma lista sem concatenar. As formas são poucas e fixas, o que favorece a cópia pela LLM.",
+    "LLVM mais simples das quatro: i64 com %lld, sem phi (and/or i1), constantes dobradas e alloca no bloco de entrada.",
+    "Toda sentença começa por palavra-chave, exceto declaração (ID é) e chamada (ID (). A decisão é LL(2), e a expressão de quando/durante/cada termina sozinha no '['.",
+    "O tamanho antes do tipo ('notas é 10 dec') e o '@' único para índice e campo são originais e fáceis de defender."
+   ]
+  }
+ ],
+ "vencedora": "risco (Garimpo), como base, com correções e enxertos das outras",
+ "justificativa": "Distribuição dos pontos: especificação 2,0, desenvolvimento 6,0 e aplicação 2,0. O critério que pesa mais é implementar um front-end e back-end completos até 01/12, partindo do que já existe da T07. A Garimpo é a que mais reaproveita a T07: mantém a mesma arquitetura (NEWLINE, escada de precedência por regras, Visitor em duas passadas) e tem o LLVM mais simples (i64, sem phi, constantes dobradas). Ao mesmo tempo, tem o menor risco de penalidade por repetição e uma originalidade boa ('poe ... em', '@', '/\\\\' e '\\\\/', 'molde', 'receita com ... rende').\n\nComparação com as outras:\n- **Caju**: é a mais fácil para a LLM, mas carrega sintaxe C (v[i], a.b, f(x), &&, ==) e Portugol em vários itens. É a pior em originalidade e na penalidade da especificação.\n- **Quipo**: é a mais original e tem gramática limpa (o '.' como terminador elimina o problema de NEWLINE). Porém tem a colisão é/e, chamada com colchetes até nas nativas (um ímã de erro de LLM), Portugol em II e IV, um bug de IR já confirmado ([11 x i8] com 10 bytes, recusado pelo clang 21 desta máquina) e o maior volume de funcionalidades depois da Mosaico.\n- **Mosaico**: tem a maior carga de regras para a LLM (não ter '-' unário é fatal para inicializações como -999999, além de qualificador obrigatório, 'fim nome' e ';' entre grupos de parâmetros) e o maior escopo de implementação.\n\nCorreções recomendadas para a Garimpo, antes de 30/11:\n1. Aceitar identificadores Unicode, com ID: [\\p{L}_][\\p{L}\\p{Nd}_]*, e normalizar a entrada para NFC no Python (unicodedata.normalize). Sem a normalização, um 'é' decomposto (NFD) vira ERRO_CHAR.\n2. Aceitar 'e' como alias de 'é', o que é seguro porque 'e' não é reservado na Garimpo.\n3. No prompt da aplicação, listar explicitamente os nomes proibidos (num, dec, txt, sn, tam, abs, raiz, resto, quoc, passo, cada, em, de) e mostrar exemplos com v@(i-1).\n4. Avaliar trocar o literal 'nao' por outra palavra, ou dar dica 'use ~' quando vier 'nao ID'.\n5. Fazer '^' com num^num devolver num, para não haver pegadinha.\n\nO que vale trazer das outras:\n- Da Quipo: o ErrorListener que reporta a falta de token na linha do token anterior, a dica semântica para a forma errada de indexar e a contagem dos literais em bytes UTF-8.\n- Da Mosaico: o plano de corte de escopo.\n- Da Caju: o alloca i1, caso se decida ter curto-circuito.\n\nProblema na base da T07: as gramáticas em /Volumes/HD duda/analisador/tarefa07/gramatica contêm linhas começando com '#' ('#ANTLR pega o lexema mais longo...' em LinguagemLexer.g4 e '#pode ser int ou bool...' em LinguagemParser.g4). '#' não é comentário no ANTLR, então essas linhas precisam ser removidas ou trocadas por '//' antes de servirem de base.\n\nLimite da verificação: o ANTLR não está instalado nesta máquina (o pacote Python antlr4 não existe e não há jar), por isso a análise LL das gramáticas foi feita manualmente. Só o bug de IR foi comprovado executando o clang.",
+ "ambiguidades_gramaticais": [
+  "Quipo: o lexema 'e' é o operador AND, mas também é a grafia sem acento que a LLM usa para a cópula 'é'. Não há ambiguidade para o ANTLR, mas há uma colisão semântica certa: 'x e inteiro.' dá erro sintático.",
+  "Quipo: relacionais e igualdade foram escritos como associativos à esquerda na regra expr, e a não associatividade fica para o semântico. 'a = b = c' com operandos logico passa.",
+  "Quipo e Garimpo: '@' pega apenas um átomo (indice: INT_LIT | ID | '(' expr ')'), então 'v@i-1' e 'v@i+1' são lidos como (v@i)±1. É uma ambiguidade de intenção que compila sem erro.",
+  "Quipo: palavras curtas reservadas (e, de, em, da, ou, vezes, resto, quociente) e nativas pré-declaradas (tamanho, comprimento) colidem com nomes que a LLM costuma usar.",
+  "Caju: 'senao' é opcional depois de 'NOVA_LINHA*' e exige lookahead ilimitado. O ALL(*) resolve, porque 'senao' não pode iniciar uma sentença, mas cai em predição LL completa.",
+  "Caju: a especificação diz que '5.' e '.5' são erro léxico, mas pela gramática '5.' vira LIT_INTEIRO seguido de PONTO, ou seja, erro sintático.",
+  "Caju: '!a == b' é lido como (!a) == b, com precedência de C.",
+  "Mosaico: em 'EH NL+ bloco', com bloco definido como '(sentenca? NL)*', a distribuição das quebras de linha entre NL+ e as iterações vazias do bloco é ambígua. O ANTLR resolve de forma gulosa e reporta no modo de diagnóstico.",
+  "Mosaico: o token SENAOSE engloba espaço/tab ('senao' [ \\t]* 'se'). 'senao segundo' na mesma linha seria quebrado em SENAOSE + ID(gundo).",
+  "Mosaico: sem '-' unário, 'x<-1' é sempre SETA. O comentário '--' faz 'a--b' virar comentário sem aviso.",
+  "Mosaico: 'exiba (a, b)' com parênteses é lido como expressão entre parênteses com vírgula, o que dá erro sintático.",
+  "Garimpo: o ID só aceita ASCII, então 'média é dec' é tokenizado como ID(m) E_TIPO ID(dia) E_TIPO DEC.",
+  "Garimpo: os operadores-palavra prefixos (raiz, tam, abs, adec, anum) ficam no nível unário. 'raiz x + 1' = (raiz x)+1, mas 'raiz x ^ 2' = raiz(x^2), porque ^ tem precedência mais alta.",
+  "Garimpo: 'nao' é o literal falso e a negação é '~'. 'nao achou' dá erro sintático.",
+  "Garimpo: o comentário 'ERR_HABITO precisa vir antes de EQ/NOT' está incorreto (o lexema mais longo já resolve '==' e '!='). Não há impacto.",
+  "Todas as propostas com 'é' ou identificadores acentuados: sem normalização NFC da entrada, um 'é' decomposto (e + U+0301) não casa com \\p{L} e vira ERRO_CHAR.",
+  "Base T07: as gramáticas em /Volumes/HD duda/analisador/tarefa07/gramatica contêm linhas iniciadas por '#' ('#ANTLR pega o lexema mais longo...' no lexer e '#pode ser int ou bool...' no parser), que não são comentários válidos em ANTLR e quebram a geração se forem reaproveitadas como estão."
+ ]
+}

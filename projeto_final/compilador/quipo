@@ -1,0 +1,3 @@
+#!/bin/sh
+# Compilador Quipo: ./quipo [-o nome] < programa.qpo
+exec python3 "$(dirname "$0")/quipo.py" "$@"

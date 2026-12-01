@@ -1,0 +1,5 @@
+# Separação de lotes: o resto da divisão na Quipo é a palavra 'resto', não '%'
+pecas é inteiro vale 50
+lote é inteiro vale 8
+sobra é inteiro vale pecas % lote
+mostre["Sobram ", sobra, " peças"]

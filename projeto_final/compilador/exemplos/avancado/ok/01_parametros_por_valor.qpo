@@ -1,0 +1,36 @@
+# Receitas com parâmetros de tipo básico (passados por valor),
+# procedimento sem 'dá', constantes global e local e chamada antes da declaração.
+PI é real fixo em 3.14159
+n é inteiro vale 5
+
+mostre["dobro de ", n, " = ", dobro[n]]
+mostre["n continua ", n]
+apresenta["Quipo", 3]
+mostre["área do círculo de raio 2: ", area[2] com 3 casas]
+mostre["média de 3 e 4: ", media2[3, 4]]
+mostre["positivo[-2]: ", positivo[-2], ", positivo[0.5]: ", positivo[0.5]]
+
+receita dobro usa n é inteiro dá inteiro <<
+    n recebe n * 2                  # altera só o parâmetro (cópia)
+    devolva n
+>>
+
+receita apresenta usa nome é texto, vezes é inteiro <<
+    conte i em 1 até vezes <<
+        exiba[nome, " "]
+    >>
+    mostre[]
+>>
+
+receita area usa r é real dá real <<
+    EXPOENTE é inteiro fixo em 2    # constante local
+    devolva PI * r ^ EXPOENTE
+>>
+
+receita media2 usa a é real, b é real dá real <<
+    devolva (a + b) / 2
+>>
+
+receita positivo usa x é real dá logico <<
+    devolva x > 0
+>>

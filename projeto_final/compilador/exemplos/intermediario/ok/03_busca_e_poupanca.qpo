@@ -1,0 +1,38 @@
+# busca de um código, simulação de poupança e validação de leituras (durante com condição composta)
+codigos é fileira 1 até 8 de inteiro
+conte i em 1 até 8 <<
+    codigos@i recebe pegue_inteiro[]
+>>
+procurado é inteiro vale pegue_inteiro[]
+pos é inteiro vale 1
+achou é logico vale mentira
+durante pos <= 8 .e. .nao. achou <<
+    quando codigos@pos = procurado <<
+        achou recebe verdade
+    >> contrario <<
+        pos recebe pos + 1
+    >>
+>>
+quando achou << mostre["Código ", procurado, " na posição ", pos] >> contrario << mostre["Código ", procurado, " não encontrado"] >>
+
+# poupança: rende 5% ao mês mais um depósito de 50, até a meta ou 12 meses
+saldo é real vale 1000.0
+meta é real vale 1500.0
+mes é inteiro vale 0
+durante saldo < meta .e. mes < 12 <<
+    mes recebe mes + 1
+    saldo recebe saldo * 1.05 + 50
+>>
+mostre["Meta atingida no mês ", mes, " com saldo ", saldo]
+
+# temperaturas: conta as leituras válidas até a primeira fora de -50 até 60
+lidas é inteiro
+soma_t é real
+t é real vale pegue_real[]
+durante .nao. (t < -50 .ou. t > 60) .e. lidas < 10 <<
+    lidas recebe lidas + 1
+    soma_t recebe soma_t + t
+    t recebe pegue_real[]
+>>
+mostre["Leituras válidas: ", lidas, ", média ", soma_t / lidas com 1 casa]
+mostre["Parou em ", t, "; inválida? ", t < -50 .ou. t > 60]

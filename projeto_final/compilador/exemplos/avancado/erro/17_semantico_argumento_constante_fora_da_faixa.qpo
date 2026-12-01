@@ -1,0 +1,10 @@
+# Erro semântico: o argumento constante 15 está fora da faixa do tipo 'Mes'
+tipo Mes é inteiro de 1 até 12
+
+receita dias usa m é Mes dá inteiro <<
+    quando m = 2 << devolva 28 >>
+    devolva 30
+>>
+
+mostre[dias[2]]
+mostre[dias[15]]

@@ -1,0 +1,7 @@
+# Erro semântico: a receita só enxerga as globais declaradas antes dela no texto
+receita aplica usa valor é real dá real <<
+    devolva valor * fator
+>>
+
+fator é real vale 1.5
+mostre[aplica[10.0]]

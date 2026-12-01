@@ -1,0 +1,36 @@
+# Fileira de tipo com faixa passada a receitas; 'conta_faixas' devolve
+# vários resultados preenchendo a fileira 'cont' (índices de 0 a 4).
+tipo Nota é real de 0.0 até 10.0
+N é inteiro fixo em 6
+
+receita le_notas usa v é fileira 1 até N de Nota <<
+    conte i em 1 até N <<
+        v@i recebe pegue_real[]
+    >>
+>>
+
+receita conta_faixas usa v é fileira 1 até N de Nota, cont é fileira 0 até 4 de inteiro <<
+    conte i em 1 até N <<
+        f é inteiro vale inteiro_de[v@i / 2.0]
+        quando f > 4 << f recebe 4 >>
+        cont@f recebe cont@f + 1
+    >>
+>>
+
+receita desvio usa v é fileira 1 até N de Nota dá real <<
+    m é real vale media_de[v]
+    acum é real vale 0.0
+    conte i em 1 até N <<
+        acum recebe acum + (v@i - m) ^ 2
+    >>
+    devolva raiz[acum / N]
+>>
+
+notas é fileira 1 até N de Nota
+le_notas[notas]
+faixas é fileira 0 até 4 de inteiro
+conta_faixas[notas, faixas]
+conte k em 0 até 4 <<
+    mostre[k * 2, " a ", k * 2 + 2, ": ", faixas@k]
+>>
+mostre["média ", media_de[notas], ", desvio ", desvio[notas] com 3 casas]

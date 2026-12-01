@@ -1,0 +1,9 @@
+# tabela 3 x 3: o conte interno repete o nome do externo
+conte i em 1 até 3 <<
+    conte j em 1 até 3 <<
+        conte i em 1 até 2 <<
+            exiba[i * j, " "]
+        >>
+    >>
+    mostre[]
+>>

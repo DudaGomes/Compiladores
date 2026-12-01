@@ -1,0 +1,9 @@
+# Erro semântico: 'basta' fora de laço dentro da receita (não encerra o laço de quem chamou)
+receita confere usa n é inteiro <<
+    quando n > 3 << basta >>
+    mostre[n]
+>>
+
+conte i em 1 até 5 <<
+    confere[i]
+>>

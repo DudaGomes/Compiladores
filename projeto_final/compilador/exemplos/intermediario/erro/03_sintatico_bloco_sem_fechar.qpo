@@ -1,0 +1,5 @@
+# soma de 1 até 10: o bloco do conte não foi fechado
+total é inteiro
+conte i em 1 até 10 <<
+    total recebe total + i
+mostre["Total: ", total]

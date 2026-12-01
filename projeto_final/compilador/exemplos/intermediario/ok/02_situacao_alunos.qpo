@@ -1,0 +1,27 @@
+# classifica alunos pela frequência e pela nota (quando encadeado e aninhado)
+n é inteiro vale pegue_inteiro[]
+aprovados é inteiro
+conte k em 1 até n <<
+    nome é texto vale pegue_texto[]
+    nota é real vale pegue_real[]
+    freq é inteiro vale pegue_inteiro[]
+    situacao é texto
+    quando freq < 75 <<
+        situacao recebe "reprovado por falta"
+    >> contrario quando nota >= 7 <<
+        quando nota >= 9.5 <<
+            situacao recebe "aprovado com louvor"
+        >> contrário <<
+            situacao recebe "aprovado"
+        >>
+        aprovados recebe aprovados + 1
+    >>
+    contrario quando nota >= 4 <<
+        situacao recebe "recuperação"
+    >>
+    contrario <<
+        situacao recebe "reprovado"
+    >>
+    mostre[k, ". ", nome, " (", nota com 1 casa, ", ", freq, "%): ", situacao]
+>>
+mostre["Aprovados: ", aprovados, " de ", n]

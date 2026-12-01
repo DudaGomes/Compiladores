@@ -1,0 +1,7 @@
+# Erro semântico: uma local não pode repetir o nome de um parâmetro (só pode esconder global)
+receita dobro usa n é inteiro dá inteiro <<
+    n é inteiro vale 2 * n
+    devolva n
+>>
+
+mostre[dobro[4]]

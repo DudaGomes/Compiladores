@@ -1,0 +1,1 @@
+Erro sintático na linha 4: 'contrario' precisa vir logo depois do bloco de um 'quando': quando CONDIÇÃO << ... >> contrario << ... >>

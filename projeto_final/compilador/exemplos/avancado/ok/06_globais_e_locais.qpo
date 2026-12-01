@@ -1,0 +1,44 @@
+# Variáveis globais lidas e alteradas por receitas, constantes global e local,
+# local escondendo global e parâmetro com o nome de uma global declarada depois.
+mostra_contador[]                      # a global já existe, com o valor inicial 0
+contador é inteiro vale 0
+saldo é real vale 100.0
+LIMITE é real fixo em 50.0
+
+receita mostra_contador <<
+    mostre["contador = ", contador]
+>>
+
+receita registra usa valor é real <<
+    contador recebe contador + 1        # altera a global
+    saldo recebe saldo - valor
+>>
+
+receita mostra_local <<
+    contador é inteiro vale 99          # local esconde a global
+    TAXA é real fixo em 0.5             # constante local
+    mostre["local: ", contador, ", taxa ", TAXA]
+>>
+
+receita pode_sacar usa valor é real dá logico <<
+    devolva valor <= LIMITE .e. valor <= saldo
+>>
+
+receita mais_contador usa total é inteiro dá inteiro <<
+    devolva total + contador            # 'total' é o parâmetro
+>>
+
+registra[30.0]
+registra[12.5]
+mostra_contador[]
+mostre["saldo ", saldo]
+mostra_local[]
+mostre["global depois: ", contador]
+mostre[pode_sacar[40.0], " ", pode_sacar[60], " ", pode_sacar[50]]
+total é inteiro vale 7
+mostre["total + contador = ", mais_contador[total]]
+quando verdade <<
+    saldo é texto vale "escondido"     # local do bloco esconde a global
+    mostre["no bloco: ", saldo]
+>>
+mostre["fora do bloco: ", saldo]

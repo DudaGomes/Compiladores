@@ -1,0 +1,5 @@
+# Notas da turma: a fileira vai de 1 até 5, a posição 0 não existe
+notas é fileira 1 até 5 de real
+notas@1 recebe 7.5
+notas@0 recebe 8.0
+mostre["Média: ", media_de[notas]]

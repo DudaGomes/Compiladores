@@ -1,0 +1,9 @@
+# Erro sintático: receitas só são declaradas no nível do arquivo
+receita externa <<
+    mostre["fora"]
+    receita interna <<
+        mostre["dentro"]
+    >>
+>>
+
+externa[]

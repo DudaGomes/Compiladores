@@ -1,0 +1,129 @@
+{
+ "avaliacoes": [
+  {
+   "proposta": "originalidade (Quipo)",
+   "originalidade": 8.5,
+   "risco_penalidade_repeticao": "Riscos reais, embora a auditoria diga 'nenhuma linguagem aparece em dois itens'. 1) PORTUGOL/VisuAlg aparece em mais de um item: no II com `e`, `ou`, `nao` (os mesmos operadores do VisuAlg) e no IV com `repita` (palavra-chave do VisuAlg em `repita...ate`), `enquanto`, `senao` e a forma `conte i de 1 ate 10 pulando p`. Essa forma tem a mesma estrutura do `para i de 1 ate 10 passo p faca`; só trocaram `para` por `conte` e `passo` por `pulando`. O tipo `logico` (I) também é o nome usado no VisuAlg. Penalidade provável: 0,2, que vira 0,4 se o professor contar o I. 2) Pascal (`<>`, `=` como igualdade) fica só no II. 3) Logo (`repita N vezes`) e Mathematica (`f[x]`) ficam só no IV. 4) O ponto final como terminador (COBOL/Prolog) é global e defensável. As palavras `quando`, `recebe`, `receita/usa/dá/devolva`, `fixo em`, `@`, `:` como campo e os blocos `<< >>` são próprias e não lembram nenhuma linguagem.",
+   "aprendizado_llm": 7,
+   "implementabilidade": 7.5,
+   "cobertura_requisitos": 9.5,
+   "falhas_graves": [
+    "As compostas fecham com `>>` SEM ponto, e as simples terminam COM ponto. Uma LLM vai escrever `>>.` com frequência, porque segue o padrão 'tudo termina em ponto'. A gramática não aceita sentença vazia, então isso vira erro sintático e custa -0,2 por algoritmo na aplicação. Correção: aceitar `PONTO?` depois de `FECHA`.",
+    "A auditoria afirma que nenhuma linguagem se repete entre itens, mas o Portugol aparece no II (e/ou/nao) e no IV (repita, enquanto, senao, 'X i de A ate B'). Para um professor que conta o Portugol como linguagem conhecida, essa afirmação é falsa e leva a penalidade.",
+    "Confusão entre `é` e `e`: se a LLM ou o aluno escreve `x e inteiro.`, o lexer reconhece E, o operador lógico, e dá erro sintático. O alias `eh` não resolve, porque ninguém escreve `eh` espontaneamente. Precisa de mensagem dedicada (do tipo 'esperado é') no ErrorListener.",
+    "`@` só aceita um átomo: `v@i+1` vira `(v@i)+1` em silêncio, sem erro, e o resultado sai errado. Sobram duas saídas: documentar com destaque ou exigir parênteses quando houver operador logo depois.",
+    "O curto-circuito com `phi` exige guardar o bloco predecessor real, que muda quando o `e`/`ou` está aninhado. Isso é fonte de bug no gerador. Um `alloca i1` temporário, como na Caju, é mais simples.",
+    "Identificadores Unicode (`média`) exigem que os nomes sejam reescritos ao emitir o LLVM, e isso é trabalho extra no back-end. O ganho para a LLM é real, mas é mais um ponto que pode quebrar.",
+    "Detalhes: a tabela de nativas traz `real_de(5) não`, que confunde, e `@.fmt_ld` é duplicata de `@.fmt_d`. A gramática permite `devolva` no nível global, o que precisa de checagem semântica, e `a, b é inteiro`, já que a concordância é/são não é verificada."
+   ],
+   "melhores_ideias": [
+    "A quebra de linha é espaço em branco comum e as sentenças terminam em `.`. Isso elimina toda a fragilidade de NEWLINE da T07 (separadores, `senao` em outra linha, linhas em branco) e simplifica muito a gramática.",
+    "Há uma forma só para cada coisa: `é` declara, `recebe` atribui, `f[...]` chama, `@` indexa, `:` acessa campo. `=` só compara, e o `x = 5` por hábito sai como erro com dica.",
+    "`/` sempre devolve real e a divisão inteira usa a palavra `quociente`. Isso resolve a média truncada por construção.",
+    "Os índices começam em 1 e há verificação de limites em tempo de execução, com linha e `exit(1)`. As variáveis começam zeradas. A variável de `conte` é somente leitura e os limites são avaliados uma vez.",
+    "`fileira de N T` e `ficha` são aninháveis (`t:alunos@1:nota`) com uma gramática pequena.",
+    "Gramática ANTLR com recursão à esquerda e precedência correta: `-2^2 = -(2^2)`, `^` associativo à direita, `nao` abaixo dos relacionais.",
+    "A seção de LLVM é a mais madura das quatro: `alloca` no bloco de entrada, rótulo `morto.N` depois do `ret`, tamanho das strings em bytes UTF-8, chamada variádica `(ptr, ...)` e ponteiros opacos.",
+    "Todas as palavras com acento aceitam a forma sem acento. A tabela de erros de LLM traz mensagens com dica."
+   ]
+  },
+  {
+   "proposta": "llm (Caju)",
+   "originalidade": 3.5,
+   "risco_penalidade_repeticao": "ALTO. 1) C/Java aparece no II (`== != && || ! %`), assumido. Mas a família C também está no I (`v[i]`, `tab[2][3]`, `a.nome`, `turma[1].nota`) e no III/IV (chamada `exibelinha(...)`, `f(a, b)`). A auditoria afirma 'nenhum outro item usa sintaxe C', o que é falso: indexação com colchetes, campo com ponto e chamada com parênteses são exatamente a sintaxe de C/Java/Python. 2) Portugol/VisuAlg aparece no I (`inteiro real logico`, `vetor N de T`, `registro`, `verdadeiro/falso`) e no IV (`enquanto`, `senao`, `repita`). 3) Go aparece no V (parâmetro nome-tipo) e também no I (`seja x inteiro`); a própria proposta admite isso. Penalidade provável entre 0,4 e 0,6, além de uma nota de originalidade baixa no critério 'quanto mais diferente, maior a pontuação'.",
+   "aprendizado_llm": 9,
+   "implementabilidade": 9,
+   "cobertura_requisitos": 9,
+   "falhas_graves": [
+    "Ela troca conscientemente originalidade por facilidade, mas a nota da especificação (2,0) depende justamente da originalidade. A soma de operadores de C, `v[i]`/`a.b`/`f(x)` e o vocabulário do VisuAlg a coloca como a menos original das quatro.",
+    "A auditoria de originalidade está errada nos itens I e IV, porque ignora que índice, campo e chamada são sintaxe de C/Java. Se o professor ler a auditoria e perceber isso, a defesa perde credibilidade.",
+    "Precisa voltar a usar NOVA_LINHA como terminador, com as mesmas fragilidades da T07. `NOVA_LINHA* SENAO` dentro de uma lista separada por `NOVA_LINHA+` funciona com ALL(*), mas pode gerar avisos de ambiguidade e erros com linha imprecisa.",
+    "`le_texto` lê só uma palavra (`%255s`), o que limita o processamento de dados com nomes compostos.",
+    "A afirmação de que o IR foi 'validado com Apple clang 21' não é verificável (a versão do Apple clang em uso é outra) e não deve ir para a especificação como fato.",
+    "Os operadores `&&`/`||`/`!` são os de C, mas não há `for`. A LLM vai tentar `for (int i = 0; ...)` e `v[0]`. O índice começando em 1, junto com a sintaxe C, vai gerar erros de execução de índice nos algoritmos."
+   ],
+   "melhores_ideias": [
+    "Cada sentença começa por uma palavra reservada (exceto a chamada), então a gramática é LL(1) no início da sentença, o que dá mensagens de erro muito precisas.",
+    "Os blocos usam `[: :]`, um delimitador único e próprio, sem conflito com `[` de índice porque o token é outro.",
+    "`repita N vezes com i` declara um contador somente leitura de 1 a N, e isso cobre os 3 algoritmos sem incremento manual.",
+    "Para o curto-circuito, guardar o resultado num `alloca i1` evita `phi` e o problema de rastrear o bloco predecessor.",
+    "A gramática é em escada (sem recursão à esquerda), com `?` nos níveis relacionais para implementar a não associatividade. É a mais segura de implementar.",
+    "Material de ensino da LLM bem planejado: cartão de referência, lista 'nunca faça' e 'responda só com o código'."
+   ]
+  },
+  {
+   "proposta": "mescla (Mosaico)",
+   "originalidade": 5,
+   "risco_penalidade_repeticao": "ALTO, apesar de a auditoria dizer 'nenhuma linguagem aparece em dois itens'. 1) PORTUGOL aparece em praticamente todos os itens: no I (`inteiro real texto logico`, `verdadeiro/falso`), no II (`e ou nao`, `mod`), no IV (`se ... entao ... senao ... fim`, `repita`, `ate`) e no V (`funcao`, `programa`, `constante`, palavras-chave do VisuAlg/Portugol Studio). 2) Pascal aparece no II (`div`, `mod`, `<>`) e no V (grupos de parâmetros separados por `;`, como em `function f(a, b: integer; c: real)`); a própria proposta reconhece. 3) Lua aparece no IV (`if/then/elseif/else/end`, com a mesma forma de `se/entao/senaose/senao/fim`) e no V (`local`). Além disso, cada item é declaradamente copiado de Fortran, ML/Haskell, COBOL, Eiffel e Ada. Fortran, Haskell, ML, COBOL e Ada estão TODAS na lista de linguagens clássicas do professor, então todos os itens 'lembram uma linguagem conhecida'. Penalidade provável entre 0,6 e 0,8, e originalidade baixa.",
+   "aprendizado_llm": 5,
+   "implementabilidade": 6.5,
+   "cobertura_requisitos": 9.5,
+   "falhas_graves": [
+    "A estratégia de 'uma linguagem por item' usa justamente linguagens que o professor lista como clássicas (Fortran, ML, Haskell, COBOL, Ada). Isso maximiza o 'lembra linguagem conhecida' em vez de minimizar.",
+    "A auditoria omite as sobreposições mais óbvias com o Portugol (se/entao/senao, e/ou/nao, funcao, programa, constante, logico, verdadeiro/falso), e o professor vai notar.",
+    "É uma língua cheia de armadilhas para a LLM: `~` como menos unário (escrever `-1` dá erro), `<-`, `::`, `|..|`, `$` obrigatório nas nativas, qualificador `local`/`global` obrigatório, `fim nome` com o nome repetido, `;` entre grupos de parâmetros e `ate` como condição de PARADA (o contrário do intuitivo). É a proposta com maior chance de erro de compilação na aplicação (-0,2 por erro).",
+    "`%` como acesso a campo (Fortran): a LLM que escrever `a % b` como resto recebe um erro semântico confuso ('campo b inexistente').",
+    "`<-` fica sem par: `se x<-1 entao` é lido como atribuição. A proposta justifica isso pela falta de menos unário, mas então a comparação com negativo exige `~1`, que é antinatural.",
+    "`declFuncao: ... EH NL+ bloco` com `bloco: (sentenca? NL)*` é ambíguo (as quebras de linha podem ir para um lado ou para o outro). O ANTLR resolve, mas avisa e pode atrapalhar a linha reportada nos erros.",
+    "Tem a maior superfície de implementação: `++`, `$texto` com snprintf, retorno de registro por valor (sret), checagem de `fim nome`, exatamente um `programa`, `aceite` com vários alvos, `sem avanco` e o token `SENAOSE` com espaço interno."
+   ],
+   "melhores_ideias": [
+    "`aceite x` lê conforme o tipo declarado da variável, sem string de formato, o que é muito robusto para a LLM.",
+    "`exiba ... sem avanco` é um modo legível de suprimir a quebra de linha.",
+    "Só o laço contado (`percorra`) basta para os 3 algoritmos; `de...ate` fica como laço condicional alternativo.",
+    "Tem 'corte de escopo' explícito para o caso de o prazo apertar. É boa prática de gestão de risco.",
+    "Erro de execução em entrada inválida/EOF e em divisão inteira por zero, com mensagem e código 1."
+   ]
+  },
+  {
+   "proposta": "risco (Garimpo)",
+   "originalidade": 7.5,
+   "risco_penalidade_repeticao": "BAIXO a MODERADO. 1) II lembra Lua/MATLAB (`^`, `~=`). `/\\` e `\\/` são notação lógica (TLA+, obscura). 2) III lembra BASIC (`INPUT`/`PRINT` como sentenças, com o `...` no papel do `;`), e a aplicação de função sem parênteses lembra Haskell/ML. Risco: `=` como igualdade e atribuição explícita também são marcas do BASIC (II), e o próprio documento reconhece. 3) IV lembra HyperTalk (`put x into y` virou `poe x em y`, linguagem fora da lista). `cada i de 1 ate N` lembra Portugol (`para i de 1 ate N`) e a chamada `f(a,b)` lembra C/Python, ambas só no IV. 4) I e V não têm correspondência clara: `num/dec/txt/sn`, tamanho antes do tipo (`10 dec`), `@` para índice e para campo, `receita f com ... rende`. Portugol aparece só no IV, porque `sim/nao` e `quando/contrario/durante` não são do VisuAlg. Penalidade provável entre 0 e 0,2 (BASIC no II e no III, se o professor associar `=` ao BASIC).",
+   "aprendizado_llm": 7,
+   "implementabilidade": 9,
+   "cobertura_requisitos": 8.5,
+   "falhas_graves": [
+    "`/\\` e `\\/` avaliam os dois lados, sem curto-circuito. Com a verificação de índice ativa, o padrão clássico `durante i <= n /\\ v@i ~= x` estoura o índice e aborta o programa em execução. É uma armadilha séria para processamento de dados e para a LLM. O curto-circuito custa pouco (alloca i1 + br) e deveria existir.",
+    "Identificadores só em ASCII, mas a linguagem é em português: `média é dec` vira `m`, depois `é` (E_TIPO), depois `dia`, e o erro sintático fica incompreensível. Uma LLM escrevendo em português usa acentos.",
+    "`é` versus `e`: aqui `e` não é palavra-chave, então `x e num` vira ID ID NUM e dá erro sintático. Precisa de dica específica.",
+    "A ordem invertida `poe EXPR em ALVO` é natural em português, mas a LLM tende a escrever `poe x em 5` ou `poe soma em soma + x`. Com o semântico verificando o alvo, isso vira erro de compilação e custa -0,2 na aplicação.",
+    "O item III não tem 'funções': E/S são sentenças (`pega`, `diz`) e as utilidades são operadores prefixos reservados (`raiz`, `tam`...). O enunciado pede 'funções nativas', então há risco de o professor descontar no 0,4. Reservar `tam`, `abs` e `raiz` também impede usar esses nomes como variáveis.",
+    "`@ID` é decidido pelo tipo da base (índice se for vetor, campo se for molde). Se houver uma variável com o mesmo nome de um campo, `vetor@nota` indexa em silêncio. É uma regra semântica sutil, difícil de explicar à LLM.",
+    "`fixo` só aceita literal (`fixo N vale QTD * 2` é inválido). É uma limitação aceitável, mas pobre para o item V.",
+    "O ganho de originalidade é menor que na Quipo: blocos com `[ ]` e chamada `f(a, b)` lembram Smalltalk/Logo e C."
+   ],
+   "melhores_ideias": [
+    "Mantém o máximo da T07 (NEWLINE, comentário `#`, escadas de precedência, Visitor em duas passadas), o que dá o menor risco de não terminar até 01/12.",
+    "Os 'tokens de hábito' (`&&`, `||`, `==`, `!=`, `{`, `}`, `%`, `:=`) viram erro léxico com a dica exata de correção. É excelente para a etapa de aplicação e vale copiar para qualquer proposta.",
+    "`cada i de A ate B [passo ±lit]` declara a variável sozinho, com limites avaliados uma vez e o sentido da comparação decidido em tempo de compilação.",
+    "Um seletor único `@` deixa os `[ ]` livres para blocos, e o bloco de uma linha `[ poe s + x em s ]` é compacto.",
+    "Usa `i64`/`%lld` de forma consistente e explica por que a comparação `icmp ult` sem sinal também pega índice negativo.",
+    "O argumento de LL(2) explica por que a gramática não tem ambiguidade: toda sentença começa por palavra-chave, exceto `ID é` e `ID (`."
+   ]
+  }
+ ],
+ "vencedora": "originalidade (Quipo), com ajustes obrigatórios antes da entrega de 30/nov",
+ "justificativa": "Como avaliador, o primeiro critério é a especificação (2,0), pontuada por originalidade e com -0,2 por repetição. Depois vêm o desenvolvimento (6,0), pela viabilidade, e a aplicação (2,0), pela chance de a LLM acertar.\n\nCaju (llm) e Mosaico (mescla) saem da disputa. A Caju é a mais fácil para a LLM e para implementar, mas é a menos original: tem operadores de C, `v[i]`/`a.b`/`f(x)` e o vocabulário do VisuAlg. Isso dá penalidades em vários itens, e a auditoria dela erra justamente nesse ponto. A Mosaico copia declaradamente linguagens que estão na lista do professor (Fortran, ML, COBOL, Ada). Ela também repete Portugol em I/II/IV/V, Pascal em II/V e Lua em IV/V, e ainda é a mais cheia de armadilhas para a LLM (`~` unário, `<-`, `::`, `$`, `fim nome`, `ate` como condição de parada).\n\nA disputa real fica entre Quipo e Garimpo. A Garimpo tem o menor risco de implementação e de penalidade. Mesmo assim, deixa falhas graves de comportamento: não tem curto-circuito mesmo verificando índices, aceita só identificadores ASCII numa linguagem em português e faz E/S e utilidades como sentenças e operadores, quando o enunciado pede 'funções nativas'. A Quipo tem a especificação mais completa e mais defensável: tabela de precedência com tipos, tipos derivados aninhados, constantes locais e globais, mapeamento LLVM maduro e tabela de riscos. Também tem a sintaxe mais distinta (`x é T.`, `recebe`, `<< >>`, `f[...]`, `v@i`, `p:campo`, `quociente`). E, por tratar a quebra de linha como espaço em branco, elimina a principal fonte de bugs da gramática da T07.\n\nOs defeitos da Quipo saem baratos de corrigir em 2 dias:\n1. Aceitar `PONTO?` depois de `>>`, para que o `>>.` escrito pela LLM não vire erro.\n2. Eliminar o Portugol do IV ou do II. Uma saída é trocar `repita enquanto` por `repita durante` e `senao` por `contrario` (`>> contrario quando ... <<`). Para `conte i de A ate B`, renomear algo como `conte i desde A até B`, ou aceitar e defender. A outra saída é manter o IV e trocar `e/ou/nao`. Atenção: o `~` NÃO pode ser usado sem mudar o comentário `~~`.\n3. Dar mensagem específica para `x e inteiro.` (esperava `é`) e para `v@i+1`.\n4. Trocar o `phi` do curto-circuito por `alloca i1`, como na Caju.\n5. Importar da Garimpo os 'tokens de hábito' com dica (`=` de atribuição, `{`, `&&`, `==`, `;`), para melhorar a nota da aplicação.\n\nCom esses ajustes, a Quipo tem o maior valor esperado nas três etapas.",
+ "ambiguidades_gramaticais": [
+  "Quipo: `5.` é lido como INT_LIT(5) seguido de PONTO, e `3.14.` como REAL_LIT seguido de PONTO. Funciona, mas `x é real valendo 1.` só dá certo graças ao alargamento implícito. Documentar.",
+  "Quipo: as compostas fecham com `>>` sem ponto e as simples terminam com ponto. Um `>>.` é erro sintático, porque não existe sentença vazia. Sugestão: `bloco : ABRE sentenca* FECHA PONTO?`, ou aceitar PONTO solto como sentença vazia.",
+  "Quipo: o token E ('e', operador lógico) e EH ('é'/'eh') diferem só pelo acento. `x e inteiro.` gera um erro sintático sem relação aparente com a causa, então o ErrorListener precisa de um caso especial.",
+  "Quipo: `@` e `:` têm a precedência mais alta e `indice` só aceita INT_LIT, ID ou (expr). Por isso `v@i+1` é `(v@i)+1`, sem erro. É ambiguidade semântica, não sintática, mas é armadilha para a LLM.",
+  "Quipo: as alternativas prefixas (`op=(MENOS|MAIS) expr` e `NAO expr`), na expr com recursão à esquerda do ANTLR 4, entram como primários. Assim `2 ^ -1` e `a = nao b` são aceitos, e o semântico precisa lidar com isso. A precedência pretendida (`-2^2 = -(2^2)`, `nao a > b = nao(a>b)`) está correta.",
+  "Quipo: `<<`/`>>` e `<`/`>` não colidem graças ao maximal munch (`a > b <<` lexa certo), mas `<<>>` e `<>` dependem da ordem e do comprimento. Testar `quando ok <<>>` e `quando a<>b<<`.",
+  "Quipo: declVar, atribuicao e `chamada PONTO` começam todas por ID. O ALL(*) decide pelo 2º/3º token (`,`/`é`/`são`, `recebe`/`@`/`:`, `[`). Funciona, mas o erro reportado num caso malformado pode apontar para a alternativa errada.",
+  "Quipo: a gramática permite `devolva` e declaração no nível global, e a concordância `é`/`são` não é verificada (`a, b é inteiro`). Tudo isso precisa de checagem semântica.",
+  "Quipo: se o `~` for adotado como 'não' (sugestão herdada da Garimpo), `~~x` vira comentário. O comentário teria de mudar.",
+  "Caju: `condicional : QUANDO expr bloco (NOVA_LINHA* SENAO ...)?` dentro de `sentenca (NOVA_LINHA+ sentenca)*`: as quebras de linha antes de `senao` podem pertencer ao separador ou ao condicional. O ALL(*) resolve porque SENAO não inicia sentença, mas é ambiguidade real de gramática.",
+  "Caju: TEXTO_RUIM (`'\"' ~[\"\\r\\n]*`) e LIT_TEXTO dependem do lexema mais longo. Com escape inválido (`\"a\\qb\"`), sai TEXTO_RUIM `\"a\\qb` e depois outra aspa solta, o que gera dois erros em cascata na mesma linha.",
+  "Mosaico: `<-` (SETA) e `<` seguido de `-` são lidos sempre como atribuição (`se x<-1 entao`). Comparar com um negativo exige `~`.",
+  "Mosaico: `declFuncao: ... EH NL+ bloco` com `bloco: (sentenca? NL)*`. As quebras de linha iniciais podem ir para NL+ ou para sentenças vazias do bloco, e o ANTLR vai avisar.",
+  "Mosaico: `%` (PERC) é acesso a campo. `a % b` escrito como resto é aceito sintaticamente como campo, e o erro vira semântico e confuso.",
+  "Mosaico: o token SENAOSE (`senao[ \\t]*se`) junta duas palavras com espaço num só token. Funciona por maximal munch, mas `senao` seguido de um identificador como `segundo` na mesma linha seria lido como SENAOSE + `gundo`. Hoje não acontece porque `senao` sempre vem seguido de NL.",
+  "Mosaico: a vírgula aparece em `tipo` (`real, dimensao(5)`), em `declCorpo` (lista de itens), em `grupoParam` (lista de IDs) e em `argumentos`. É resolvível com LL(2), mas o erro reportado no parâmetro pode ficar ruim.",
+  "Garimpo: `@ID` é sintaticamente ambíguo entre índice (variável) e campo, e só o tipo da base decide no semântico. Se existir uma variável com o nome de um campo, `vetor@nota` indexa em silêncio.",
+  "Garimpo: com ID só em ASCII, `média` é lexado como `m`, depois `é` (E_TIPO), depois `dia`. Não é ambiguidade da gramática, mas produz árvores e erros enganosos.",
+  "Garimpo: `unaria` inclui RAIZ/ABS/TAM/ADEC/ANUM como prefixos no nível 3, então `raiz x ^ 2` = `raiz(x^2)` mas `raiz x * 2` = `(raiz x)*2`. A precedência é diferente da de uma chamada, e isso é armadilha.",
+  "Garimpo: WS inclui `\\r` e NEWLINE é `'\\r'? '\\n'`. Funciona por maximal munch em `\\r\\n`, mas um `\\r` isolado (arquivo com terminação CR antiga) é descartado como espaço e as linhas se juntam."
+ ]
+}

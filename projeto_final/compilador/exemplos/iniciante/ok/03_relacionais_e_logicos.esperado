@@ -1,0 +1,14 @@
+renda > divida: verdade
+renda < divida: mentira
+renda >= 3500: verdade  divida <= 1200: mentira
+idade >= 18: mentira  idade <= 17: verdade
+idade = 17: verdade  idade ~= 17: mentira  idade = 17.0: verdade
+textos: verdade verdade verdade mentira mentira
+cadastrado = verdade: verdade
+maior de idade: mentira  aprovado: verdade
+verdade .ou. verdade .e. mentira = verdade
+(verdade .ou. verdade) .e. mentira = mentira
+mentira mentira verdade
+.não. maior: verdade
+e: mentira
+ou: verdade

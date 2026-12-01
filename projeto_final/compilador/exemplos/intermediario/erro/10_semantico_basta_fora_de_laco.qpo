@@ -1,0 +1,7 @@
+# basta usado para encerrar um quando, fora de qualquer laço
+x é inteiro vale pegue_inteiro[]
+quando x < 0 <<
+    mostre["valor inválido"]
+    basta
+>>
+mostre["Dobro: ", x * 2]

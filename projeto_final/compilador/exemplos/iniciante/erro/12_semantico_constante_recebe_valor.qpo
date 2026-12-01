@@ -1,0 +1,5 @@
+# Cálculo de juros: uma constante 'fixo em' não pode receber valor
+TAXA é real fixo em 0.02
+saldo é real vale 1000.0
+TAXA recebe 0.03
+mostre["Juros: ", saldo * TAXA]

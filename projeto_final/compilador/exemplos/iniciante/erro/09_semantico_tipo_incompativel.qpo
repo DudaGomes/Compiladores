@@ -1,0 +1,5 @@
+# Média de pontos: '/' sempre dá real, que não cabe numa variável inteira
+pontos é inteiro vale 17
+jogos é inteiro vale 4
+media é inteiro vale pontos / jogos
+mostre["Média: ", media]

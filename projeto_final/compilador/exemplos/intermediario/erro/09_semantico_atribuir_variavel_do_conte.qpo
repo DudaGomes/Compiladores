@@ -1,0 +1,7 @@
+# procura o primeiro múltiplo de 7 tentando pular a variável do conte
+conte i em 1 até 100 <<
+    quando i resto 7 = 0 <<
+        mostre["Primeiro múltiplo de 7: ", i]
+        i recebe 100
+    >>
+>>

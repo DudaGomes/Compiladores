@@ -1,0 +1,10 @@
+# Erro semântico: o parâmetro é inteiro e o argumento é texto
+receita repete usa n é inteiro <<
+    conte i em 1 até n <<
+        exiba["*"]
+    >>
+    mostre[]
+>>
+
+repete[3]
+repete["3"]

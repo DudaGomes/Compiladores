@@ -1,0 +1,3 @@
+# Censo: o literal passa do maior inteiro de 32 bits (2147483647)
+habitantes é inteiro vale 3000000000
+mostre["Habitantes: ", habitantes]

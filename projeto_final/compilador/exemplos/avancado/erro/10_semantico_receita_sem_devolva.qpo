@@ -1,0 +1,7 @@
+# Erro semântico: receita com 'dá real' sem nenhum 'devolva'
+receita quadrado usa x é real dá real <<
+    resultado é real vale x * x
+    mostre[resultado]
+>>
+
+mostre[quadrado[3.0]]

@@ -1,0 +1,6 @@
+# usa a variável do conte depois que o laço terminou
+alvo é inteiro vale 50
+conte i em 1 até 100 <<
+    quando i * i > alvo << basta >>
+>>
+mostre["Menor número cujo quadrado passa de 50: ", i]

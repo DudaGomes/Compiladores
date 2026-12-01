@@ -1,0 +1,5 @@
+# Aprovação: .e. exige valores lógicos, e um número não é verdadeiro nem falso
+nota é real vale 8.0
+presente é logico vale verdade
+aprovado é logico vale nota .e. presente
+mostre["Aprovado? ", aprovado]

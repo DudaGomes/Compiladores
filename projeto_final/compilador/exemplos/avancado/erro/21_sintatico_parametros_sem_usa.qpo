@@ -1,0 +1,6 @@
+# Erro sintático: parâmetros escritos como em C, entre parênteses logo após o nome
+receita quadrado(n é inteiro) dá inteiro <<
+    devolva n * n
+>>
+
+mostre[quadrado[5]]

@@ -1,0 +1,10 @@
+# Erro semântico: procedimento (sem 'dá') não devolve valor
+receita avisa usa n é inteiro <<
+    quando n < 0 <<
+        mostre["negativo"]
+        devolva 0
+    >>
+    mostre["ok"]
+>>
+
+avisa[-1]

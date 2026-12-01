@@ -1,0 +1,47 @@
+# Cadastro de um produto de papelaria: tipos básicos, constantes e saída
+# (inteiro, real, texto, lógico; vale, fixo em, valor inicial do tipo)
+
+# sem 'vale', cada variável começa com o valor inicial do seu tipo
+codigo é inteiro
+preco é real
+nome é texto
+ativo é logico
+mostre["Padrões: [", codigo, "] [", preco, "] [", nome, "] [", ativo, "]"]
+
+# constantes: 'fixo em' com um literal do tipo declarado
+ESTOQUE_MINIMO é inteiro fixo em 10
+TAXA é real fixo em 0.075
+DESCONTO_MAX é real fixo em -5           # inteiro aceito em real: vale -5.0
+LOJA é texto fixo em "Papelaria Quipo"
+ABERTA é lógico fixo em verdade          # 'lógico' com acento também vale
+
+# atribuição com 'recebe'
+codigo recebe 1042
+preco recebe 19.9
+nome recebe "Caneta azul"
+ativo recebe verdade
+
+# declarações com valor inicial ('eh' é a grafia sem acento de 'é')
+quantidade eh inteiro vale 25
+peso é real vale 3                       # conversão implícita: 3.0
+situação é logico vale mentira           # acento em nome de variável é permitido
+
+# saída: real sai com 2 casas; 'com N casas' muda o número de casas
+mostre["Produto ", codigo, ": ", nome]
+mostre["Preço: ", preco]
+mostre["Preço com 3 casas: ", preco com 3 casas]
+mostre["Preço arredondado: ", preco com 0 casas]
+mostre["Imposto: ", preco * TAXA com 4 casas]
+mostre["Quantidade: ", quantidade, " (mínimo ", ESTOQUE_MINIMO, ")"]
+mostre["Quantidade como real: ", quantidade com 2 casas]
+mostre["Peso: ", peso, " kg"]
+mostre["Loja: ", LOJA, " | aberta: ", ABERTA, " | ativo: ", ativo, " | situação: ", situação]
+
+# 'exiba' escreve sem pular linha; 'mostre[]' só pula a linha
+exiba["Desconto máximo: "]
+exiba[DESCONTO_MAX com 1 casa]
+mostre[]
+
+# escapes de texto: \t \" \\ \n
+mostre["Etiqueta:\t\"", nome, "\" na prateleira C\\2"]
+mostre["linha 1\nlinha 2"]
