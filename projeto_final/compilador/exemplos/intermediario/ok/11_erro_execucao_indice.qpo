@@ -1,0 +1,7 @@
+# Termina com erro de execução: o conte vai até 6, mas a fileira só tem as posições 1 até 5
+notas é fileira 1 até 5 de inteiro
+conte i em 1 até 6 <<
+    notas@i recebe pegue_inteiro[]
+    mostre["nota ", i, ": ", notas@i]
+>>
+mostre["não chega aqui"]

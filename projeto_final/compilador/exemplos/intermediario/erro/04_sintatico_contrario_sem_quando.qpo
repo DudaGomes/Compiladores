@@ -1,4 +1,4 @@
-# classifica um saldo
+# classifica um saldo: 'contrario' aparece sem um 'quando' antes
 saldo é real vale pegue_real[]
 mostre["Saldo lido"]
 contrario <<

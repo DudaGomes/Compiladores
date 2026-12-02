@@ -1,3 +1,3 @@
-# Erro sintático: palavras de outras linguagens e bloco sem fechar
-x é inteiro vale 5
+# confere um valor: a condicional foi escrita 'if', de outra linguagem (na Quipo é 'quando')
+x é inteiro vale pegue_inteiro[]
 if x > 3 << mostre["grande"] >>

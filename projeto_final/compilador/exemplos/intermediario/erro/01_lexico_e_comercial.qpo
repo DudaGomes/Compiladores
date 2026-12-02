@@ -1,4 +1,4 @@
-# conta as idades de adolescentes numa lista
+# conta adolescentes numa lista: o 'e' lógico foi escrito '&&' (na Quipo é .e.)
 quantos é inteiro
 conte i em 1 até 5 <<
     idade é inteiro vale pegue_inteiro[]

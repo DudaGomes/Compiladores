@@ -1,3 +1,4 @@
-# Tamanho do lote: 'tamanho' é uma função nativa e não pode ser nome de variável
+# Embalagem: 'tamanho' é uma função nativa (tamanho[v]) e não pode ser nome de variável
 tamanho é inteiro vale 12
-mostre["Lote com ", tamanho, " unidades"]
+caixas é inteiro vale 5
+mostre["Peças embaladas: ", caixas * 12]

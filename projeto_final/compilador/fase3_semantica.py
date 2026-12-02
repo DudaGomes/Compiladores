@@ -1,8 +1,10 @@
-"""Quipo — análise semântica.
+"""Quipo — análise semântica (regras S1 a S31 de docs/regras.md).
 
 Percorre a árvore sintática do ANTLR uma vez, de cima para baixo, e
   * confere escopo, tipos e todas as regras da especificação que a gramática
-    não expressa;
+    não expressa (cada regra aparece no código como "Regra Sxx" na docstring
+    do método que a verifica, ou como "# Sxx" na linha exata;
+    grep -nw S12 fase3_semantica.py acha a S12);
   * calcula as expressões estáticas (conceito do Ada) e acusa na compilação
     estouro, divisão por zero e valores ou índices fora da faixa;
   * anota os nós da árvore (ctx.t, ctx.est, ctx.sim, ...) para a geração de
@@ -15,7 +17,11 @@ from antlr4.tree.Tree import TerminalNode
 
 from QuipoParser import QuipoParser as P
 from tipos import (ERRO, INT_MAX, INT_MIN, INTEIRO, LOGICO, REAL, TEXTO, Faixa, Ficha, Fileira, Receita,
-                   Simbolo, base, eh_escalar, eh_numerico, mesmo_tipo, normaliza, valor_texto)
+                   Simbolo, base, celulas, eh_escalar, eh_numerico, mesmo_tipo, normaliza, valor_texto)
+
+# Maior número de valores numa fileira (ou ficha). Acima disso, a memória não cabe no
+# executável (o ligador falha) ou não há memória para ela: é melhor recusar na compilação.
+MAIOR_FILEIRA = 100_000_000
 
 NATIVAS = {
     "mostre", "exiba", "pegue_inteiro", "pegue_real", "pegue_texto", "acabou",
@@ -24,9 +30,44 @@ NATIVAS = {
 }
 REDUCOES = {"soma_de", "produto_de", "maior_de", "menor_de", "media_de"}
 
+# Nomes de outras linguagens (já normalizados) e a forma da Quipo. A dica só é dada
+# quando o nome NÃO foi declarado: 'soma', 'media' ou 'print' continuam livres
+# para serem nomes do programa.
+DICA_VALOR = {"true": "verdade", "false": "mentira", "verdadeiro": "verdade", "falso": "mentira"}
+DICA_TIPO = {"int": "inteiro", "integer": "inteiro", "float": "real", "double": "real",
+             "string": "texto", "str": "texto", "char": "texto", "bool": "lógico",
+             "boolean": "lógico", "logical": "lógico"}
+LEITURA = "pegue_inteiro[], pegue_real[] ou pegue_texto[]"
+DICA_CHAMADA = {
+    "print": "mostre[...]", "printf": "mostre[...]", "println": "mostre[...]",
+    "escreva": "mostre[...]", "imprima": "mostre[...]", "write": "mostre[...]",
+    "writeln": "mostre[...]", "leia": LEITURA, "input": LEITURA, "scanf": LEITURA,
+    "read": LEITURA, "readln": LEITURA,
+    "comprimento": "tamanho[...]", "len": "tamanho[...]", "length": "tamanho[...]",
+    "size": "tamanho[...]",
+    "soma": "soma_de[...]", "sum": "soma_de[...]", "produto": "produto_de[...]",
+    "media": "media_de[...]", "avg": "media_de[...]", "mean": "media_de[...]",
+    "maior": "maior_de[...]", "max": "maior_de[...]", "menor": "menor_de[...]",
+    "min": "menor_de[...]", "sqrt": "raiz[...]", "abs": "absoluto[...]",
+    "int": "inteiro_de[...] (descarta a parte decimal) ou arredonde[...]",
+    "round": "arredonde[...]", "trunc": "inteiro_de[...]",
+}
+
 
 class ErroEstatico(Exception):
     pass
+
+
+def mesmo_nome(novo, antigo):
+    """Complemento da mensagem de nome repetido quando a grafia é diferente (N e n)."""
+    if novo == antigo:
+        return ""
+    return f" (maiúsculas e acentos não contam: '{novo}' e '{antigo}' são o mesmo nome)"
+
+
+def abreviado(numero):
+    """Literal muito longo é abreviado na mensagem (não despeja milhares de dígitos)."""
+    return numero if len(numero) <= 30 else numero[:20] + "..."
 
 
 # ---------------------------------------------------------------- utilidades da árvore
@@ -79,12 +120,14 @@ def texto_literal(tok_texto):
 # ---------------------------------------------------------------- aritmética estática
 
 def confere_int(v):
+    """Regra S16: estouro de inteiro numa expressão estática é erro de compilação."""
     if v < INT_MIN or v > INT_MAX:
         raise ErroEstatico("estouro de inteiro")
     return v
 
 
 def quociente(a, b):
+    """Regras S14 e S16: quociente trunca em direção a zero; divisor zero é erro."""
     if b == 0:
         raise ErroEstatico("divisão por zero")
     q = abs(a) // abs(b)
@@ -92,12 +135,14 @@ def quociente(a, b):
 
 
 def resto(a, b):
+    """Regras S14 e S16: o resto tem o sinal do dividendo; divisor zero é erro."""
     if b == 0:
         raise ErroEstatico("divisão por zero")
     return a - b * (abs(a) // abs(b) * (1 if (a >= 0) == (b > 0) else -1))
 
 
 def potencia(a, b, inteiro):
+    """Regras S14 e S16: potência estática, com as verificações da execução."""
     if inteiro:
         if b < 0:
             raise ErroEstatico("expoente inteiro negativo")
@@ -122,16 +167,34 @@ class Analisador:
         self.receita = None           # receita em análise
         self.lacos = 0                # profundidade de laços (para basta)
         self.em_garante = False
+        # Itens do nível do arquivo e a linha em que são declarados. Só servem para as
+        # mensagens: dizer "usado antes de ser declarado (linha N)" em vez de "não declarado".
         self.receitas_futuras = set()
+        self.globais_futuras = {}     # variáveis e constantes globais
+        self.tipos_futuros = {}       # tipos com faixa e fichas
 
     # ------------------------------------------------------------ erros
 
     def erro(self, linha, msg):
         self.erros.append((linha, f"Erro semântico na linha {linha}: {msg}"))
 
+    def nao_declarado(self, nome, linha):
+        """Mensagem para um nome de valor que não está visível (Regra S1)."""
+        n = normaliza(nome)
+        depois = self.globais_futuras.get(n)
+        if depois is not None and depois > linha:
+            msg = f"'{nome}' é usado antes de ser declarado (linha {depois})"
+            if self.receita is not None:
+                msg += "; uma receita só enxerga as globais declaradas antes dela"
+            return msg
+        if n in DICA_VALOR:
+            return f"'{nome}' não foi declarado; na Quipo use {DICA_VALOR[n]}"
+        return f"'{nome}' não foi declarado"
+
     # ------------------------------------------------------------ escopo
 
     def procura(self, nome):
+        """Regras S1 e S3: procura o nome (sem acento e sem maiúscula) do escopo atual até o global."""
         n = normaliza(nome)
         for esc in reversed(self.escopos):
             if n in esc:
@@ -139,19 +202,23 @@ class Analisador:
         return None
 
     def declara(self, sim, linha):
+        """Regras S2, S3 e S4: registra o nome no escopo atual, se for permitido."""
         n = normaliza(sim.nome)
-        if n in NATIVAS:
+        if n in NATIVAS:                                                  # S3
             self.erro(linha, f"'{sim.nome}' é nome de função nativa e não pode ser declarado")
             return False
         if len(self.escopos) == 1:
             if n in self.escopos[0]:
-                self.erro(linha, f"'{sim.nome}' já foi declarado na linha {self.escopos[0][n].linha}")
+                outro = self.escopos[0][n]
+                self.erro(linha, f"'{sim.nome}' já foi declarado na linha {outro.linha}"
+                                 f"{mesmo_nome(sim.nome, outro.nome)}")
                 return False
         else:
-            for esc in self.escopos[1:]:
+            for esc in self.escopos[1:]:                                  # S4
                 if n in esc:
                     self.erro(linha, f"'{sim.nome}' já foi declarado na linha {esc[n].linha}; "
-                                     "uma local não pode repetir outra local ou parâmetro visível")
+                                     "uma local não pode repetir outra local ou parâmetro visível"
+                                     f"{mesmo_nome(sim.nome, esc[n].nome)}")
                     return False
         sim.glob = len(self.escopos) == 1 and not isinstance(sim, Receita)
         self.escopos[-1][n] = sim
@@ -160,10 +227,16 @@ class Analisador:
     # ------------------------------------------------------------ programa
 
     def programa(self, ctx):
+        """Regra S5: tipos, fichas e receitas só aparecem como item do arquivo (a gramática
+        garante); aqui cada item é analisado na ordem do texto (Regra S1)."""
         for item in ctx.item():
-            r = item.declReceita()
+            r, d = item.declReceita(), item.sentenca() and item.sentenca().declaracao()
             if r is not None:
                 self.receitas_futuras.add(normaliza(r.ID().getText()))
+            for decl, onde in ((item.declTipo(), self.tipos_futuros), (item.declFicha(), self.tipos_futuros),
+                               (d, self.globais_futuras)):
+                if decl:
+                    onde.setdefault(normaliza(decl.ID().getText()), decl.start.line)
         for item in ctx.item():
             filho = regras(item)[0]
             if isinstance(filho, P.DeclTipoContext):
@@ -178,7 +251,7 @@ class Analisador:
     # ------------------------------------------------------------ tipos
 
     def estatico(self, expr, msg_contexto, esperado=INTEIRO):
-        """Analisa uma expressão que precisa ser estática do tipo esperado."""
+        """Regra S15: analisa uma expressão que precisa ser estática do tipo esperado."""
         t = self.expr(expr)
         if t is ERRO:
             return None
@@ -196,6 +269,7 @@ class Analisador:
         return expr.est
 
     def decl_tipo(self, ctx):
+        """Regra S15 (limites estáticos): tipo Nome é inteiro|real A até B, com A <= B."""
         nome = ctx.ID().getText()
         linha = ctx.start.line
         b = INTEIRO if ctx.INTEIRO() is not None else REAL
@@ -206,13 +280,15 @@ class Analisador:
         self.registra_tipo(nome, Faixa(nome, b, lo if lo is not None else 0, hi if hi is not None else 0), linha)
 
     def registra_tipo(self, nome, t, linha):
+        """Regra S2: tipos com faixa e fichas têm um espaço de nomes próprio."""
         n = normaliza(nome)
         if n in self.tipos:
-            self.erro(linha, f"o tipo '{nome}' já foi declarado")
+            self.erro(linha, f"o tipo '{nome}' já foi declarado{mesmo_nome(nome, self.tipos[n].nome)}")
         self.tipos[n] = t
         return t
 
     def tipo_base(self, ctx):
+        """Regra S1: um tipo com faixa ou ficha só é usado depois de declarado."""
         if ctx.INTEIRO():
             return INTEIRO
         if ctx.REAL():
@@ -222,13 +298,22 @@ class Analisador:
         if ctx.LOGICO():
             return LOGICO
         nome = ctx.ID().getText()
-        t = self.tipos.get(normaliza(nome))
+        n, linha = normaliza(nome), ctx.start.line
+        t = self.tipos.get(n)
         if t is None:
-            self.erro(ctx.start.line, f"o tipo '{nome}' não foi declarado")
+            depois = self.tipos_futuros.get(n)
+            if depois is not None and depois > linha:
+                self.erro(linha, f"o tipo '{nome}' só é declarado na linha {depois} "
+                                 "(tipos e fichas são declarados antes do uso)")
+            elif n in DICA_TIPO:
+                self.erro(linha, f"o tipo '{nome}' não foi declarado; na Quipo use {DICA_TIPO[n]}")
+            else:
+                self.erro(linha, f"o tipo '{nome}' não foi declarado")
             return ERRO
         return t
 
     def tipo(self, ctx):
+        """Regras S15 e S20: fileira A até B de T, com A e B estáticos, A <= B e tamanho máximo."""
         if isinstance(ctx, P.TipoSimplesContext):
             return self.tipo_base(ctx.tipoBase())
         lo = self.estatico(ctx.expr(0), "o limite da fileira")
@@ -239,26 +324,47 @@ class Analisador:
         if lo > hi:
             self.erro(ctx.start.line, f"faixa da fileira vazia: {lo} é maior que {hi}")
             return ERRO
-        return Fileira(elem, lo, hi)
+        t = Fileira(elem, lo, hi)
+        if celulas(t) > MAIOR_FILEIRA:
+            n = hi - lo + 1
+            cada = f" de {celulas(elem)} valores cada" if celulas(elem) > 1 else ""
+            self.erro(ctx.start.line, f"fileira grande demais ({n} posições{cada}; o máximo é {MAIOR_FILEIRA})")
+            return ERRO
+        return t
 
     def decl_ficha(self, ctx):
+        """Regras S2 (campos com nomes distintos), S13 (não há ficha dentro de ficha) e S20."""
         nome = ctx.ID().getText()
         f = Ficha(nome)
         for i, campo in enumerate(ctx.campo()):
             cn = campo.ID().getText()
-            t = self.tipo(campo.tipo())
             linha = campo.start.line
+            if self.contem_a_si_mesma(campo.tipo(), nome):
+                self.erro(linha, f"não há ficha dentro de ficha (o campo '{cn}' é da própria ficha '{nome}')")
+                f.campos[normaliza(cn)] = (cn, ERRO, i)
+                continue
+            t = self.tipo(campo.tipo())
             if isinstance(t, Ficha) or (isinstance(t, Fileira) and isinstance(t.elem, Ficha)):
                 self.erro(linha, "não há ficha dentro de ficha")
                 t = ERRO
             if normaliza(cn) in f.campos:
                 self.erro(linha, f"o campo '{cn}' aparece duas vezes na ficha '{nome}'")
             f.campos[normaliza(cn)] = (cn, t, i)
+        if celulas(f) > MAIOR_FILEIRA:
+            self.erro(ctx.start.line, f"ficha '{nome}' grande demais ({celulas(f)} valores; o máximo é {MAIOR_FILEIRA})")
         ctx.ficha = self.registra_tipo(nome, f, ctx.start.line)
+
+    @staticmethod
+    def contem_a_si_mesma(tipo_ctx, nome_ficha):
+        """Regra S13: o campo é da própria ficha (ou fileira dela)? A ficha ainda não está em self.tipos,
+        e sem este teste a mensagem seria um enganoso "o tipo não foi declarado"."""
+        base_ctx = tipo_ctx.tipoBase()
+        return base_ctx.ID() is not None and normaliza(base_ctx.ID().getText()) == normaliza(nome_ficha)
 
     # ------------------------------------------------------------ receitas
 
     def decl_receita(self, ctx):
+        """Regras S29 e S30: cabeçalho e corpo de uma receita (parâmetros, dá, exige, garante)."""
         nome = ctx.ID().getText()
         linha = ctx.start.line
         rec = Receita(nome, linha)
@@ -277,11 +383,11 @@ class Analisador:
             rec.params.append(sim)
         if ctx.tipoBase() is not None:
             t = self.tipo_base(ctx.tipoBase())
-            if isinstance(t, Ficha):
+            if isinstance(t, Ficha):                                      # S29
                 self.erro(linha, "uma receita devolve tipo básico ou com faixa, não ficha")
                 t = ERRO
             rec.retorno = t
-        # a receita fica visível (para recursão) antes do corpo
+        # S1: a receita fica visível (para recursão) antes do corpo
         self.escopos.pop()
         self.declara(rec, linha)
         self.escopos.append({normaliza(s.nome): s for s in rec.params})
@@ -308,6 +414,7 @@ class Analisador:
     # ------------------------------------------------------------ sentenças
 
     def bloco(self, ctx, extra=None):
+        """Regra S4: cada bloco << >> abre um escopo; 'extra' é a variável do conte."""
         self.escopos.append({})
         if extra is not None:
             sim, linha = extra
@@ -332,6 +439,7 @@ class Analisador:
         metodo(s)
 
     def declaracao(self, ctx):
+        """Regras S1 a S4 (o nome), S18 (vale e fixo em) e S6/S17 (o valor inicial)."""
         nome = ctx.ID().getText()
         linha = ctx.start.line
         t = self.tipo(ctx.tipo())
@@ -339,30 +447,37 @@ class Analisador:
         tipo_sim = "var"
         init = ctx.expr()
         if init is not None:
-            if not eh_escalar(t) and t is not ERRO:
+            if not eh_escalar(t) and t is not ERRO:                       # S18
                 self.erro(linha, "vale e fixo em só valem para tipo básico ou com faixa; "
                                  "fileiras e fichas começam com o valor inicial de cada elemento")
                 self.expr(init)
             elif ctx.FIXO() is not None:
                 tipo_sim = "const"
                 te = self.expr(init)
-                if te is not ERRO and init.est is None:
+                if te is not ERRO and init.est is None:                   # S15
                     self.erro(linha, "fixo em precisa de expressão estática (literais, constantes e contas)")
-                elif te is not ERRO and t is not ERRO:
-                    if self.compativel(t, te, init, linha):
-                        est = float(init.est) if base(t) is REAL else init.est
+                elif te is not ERRO and t is not ERRO \
+                        and self.compativel(t, te, init, linha, (f"a constante '{nome}'", "o valor")):
+                    est = float(init.est) if base(t) is REAL else init.est
+                if est is None:
+                    # constante sem valor válido: o tipo ERRO não deixa os usos dela gerarem
+                    # erros em cascata (num limite de fileira, numa conta...)
+                    t = ERRO
             else:
                 te = self.expr(init)
-                self.compativel(t, te, init, linha)
+                self.compativel(t, te, init, linha, (f"'{nome}'", "o valor"))
         sim = Simbolo(nome, t, tipo_sim, linha, est=est)
         ctx.sim = sim
         self.declara(sim, linha)
 
-    def compativel(self, destino, origem, expr, linha, contexto=None):
-        """Confere se um valor do tipo origem pode ser guardado em destino."""
+    def compativel(self, destino, origem, expr, linha, quem=None):
+        """Regras S6, S11 e S17: um valor do tipo origem pode ser guardado em destino?
+
+        'quem' diz o que recebe o valor e o que é o valor, para a mensagem:
+        ("'x'", "o valor") dá "'x' é inteiro, mas o valor é texto"."""
         if destino is ERRO or origem is ERRO:
             return False
-        if isinstance(destino, Fileira):
+        if isinstance(destino, Fileira):                                  # S11
             self.erro(linha, "fileiras não são atribuídas inteiras; copie posição por posição")
             return False
         if isinstance(destino, Ficha):
@@ -372,7 +487,7 @@ class Analisador:
             return False
         bd, bo = base(destino), base(origem)
         if not eh_escalar(origem):
-            self.erro(linha, f"esperado {self.desc(destino)}, veio {self.desc(origem)}")
+            self.tipo_errado(linha, destino, origem, quem)
             return False
         if bd is bo or (bd is REAL and bo is INTEIRO):
             if isinstance(destino, Faixa) and expr is not None and expr.est is not None:
@@ -382,11 +497,17 @@ class Analisador:
                                      f"{valor_texto(destino.lo)} até {valor_texto(destino.hi)} do tipo '{destino.nome}'")
                     return False
             return True
-        if bd is INTEIRO and bo is REAL:
+        if bd is INTEIRO and bo is REAL:                                  # S6
             self.erro(linha, "um real não vira inteiro sozinho; use inteiro_de[...] ou arredonde[...]")
         else:
-            self.erro(linha, f"esperado {self.desc(destino)}, veio {self.desc(origem)}")
+            self.tipo_errado(linha, destino, origem, quem)
         return False
+
+    def tipo_errado(self, linha, destino, origem, quem):
+        if quem is None:
+            self.erro(linha, f"esperado {self.desc(destino)}, veio {self.desc(origem)}")
+        else:
+            self.erro(linha, f"{quem[0]} é {self.desc(destino)}, mas {quem[1]} é {self.desc(origem)}")
 
     @staticmethod
     def desc(t):
@@ -403,15 +524,15 @@ class Analisador:
         linha = ctx.start.line
         t = self.alvo(alvo)
         te = self.expr(ctx.expr())
-        self.compativel(t, te, ctx.expr(), linha)
+        self.compativel(t, te, ctx.expr(), linha, (f"'{alvo.getText()}'", "o valor"))
 
     def alvo(self, ctx):
-        """Analisa o lado esquerdo do recebe e confere se ele pode ser alterado."""
+        """Regra S21: analisa o lado esquerdo do recebe e confere se ele pode ser alterado."""
         nome = ctx.ID().getText()
         linha = ctx.start.line
         sim = self.procura(nome)
         if sim is None:
-            self.erro(linha, f"'{nome}' não foi declarado")
+            self.erro(linha, self.nao_declarado(nome, linha))
             return ERRO
         ctx.sim = sim
         if isinstance(sim, Receita):
@@ -424,6 +545,7 @@ class Analisador:
         return t
 
     def pode_alterar(self, sim, linha, como="não pode receber atribuição"):
+        """Regras S21 e S26: constante, variável do conte e parâmetro sem muda não mudam."""
         if sim.tipo_sim == "const":
             self.erro(linha, f"'{sim.nome}' é constante e {como}")
             return False
@@ -436,6 +558,7 @@ class Analisador:
         return True
 
     def condicao(self, expr, oque="a condição"):
+        """Regra S10: condições (quando, durante, basta quando, exige, garante) são lógicas."""
         t = self.expr(expr)
         if t is not ERRO and base(t) is not LOGICO:
             self.erro(expr.start.line, f"{oque} precisa ser lógica (um número não é verdadeiro nem falso)")
@@ -457,6 +580,7 @@ class Analisador:
         self.lacos -= 1
 
     def conte(self, ctx):
+        """Regra S22: início e fim inteiros, passo estático diferente de zero."""
         nome = ctx.ID().getText()
         linha = ctx.start.line
         exprs = ctx.expr()
@@ -466,7 +590,7 @@ class Analisador:
                 self.erro(e.start.line, "o início e o fim do conte precisam ser inteiros")
         passo = 1
         if len(exprs) == 3:
-            passo = self.estatico(exprs[2], "o passo (pulando)")
+            passo = self.estatico(exprs[2], "o passo (pulando)")       # S15
             if passo == 0:
                 self.erro(linha, "o passo (pulando) não pode ser zero")
             if passo is None or passo == 0:
@@ -483,6 +607,7 @@ class Analisador:
         self.lacos -= 1
 
     def conforme(self, ctx):
+        """Regra S23: expressão inteira, sendo estáticos, sem repetição, cobrindo todos os valores."""
         linha = ctx.start.line
         t = self.expr(ctx.expr())
         if t is not ERRO and base(t) is not INTEIRO:
@@ -494,7 +619,7 @@ class Analisador:
             ints = []
             for op in ramo.opcao():
                 es = op.expr()
-                a = self.estatico(es[0], "o valor do sendo")
+                a = self.estatico(es[0], "o valor do sendo")             # S15
                 b = self.estatico(es[1], "o valor do sendo") if len(es) > 1 else a
                 if a is None or b is None:
                     continue
@@ -527,12 +652,14 @@ class Analisador:
                 self.erro(linha, "conforme não cobre todos os valores; acrescente contrario")
 
     def interrupcao(self, ctx):
+        """Regra S24: basta só dentro de durante ou conte (da própria receita)."""
         if self.lacos == 0:
             self.erro(ctx.start.line, "basta só pode aparecer dentro de durante ou conte")
         if ctx.expr() is not None:
             self.condicao(ctx.expr())
 
     def retorno(self, ctx):
+        """Regra S29: devolva com valor em receita com dá, sozinho em procedimento."""
         linha = ctx.start.line
         rec = self.receita
         if rec is None:
@@ -550,11 +677,13 @@ class Analisador:
             self.erro(linha, f"'{rec.nome}' dá {self.desc(rec.retorno)}; escreva devolva com um valor")
         else:
             te = self.expr(ctx.expr())
-            self.compativel(rec.retorno, te, ctx.expr(), linha)
+            self.compativel(rec.retorno, te, ctx.expr(), linha,
+                            (f"o tipo devolvido por '{rec.nome}'", "o valor do devolva"))
 
     # ------------------------------------------------------------ chamadas
 
     def chamada(self, ctx, em_expr):
+        """Regras S1, S25 e S29: a receita existe, foi declarada antes e recebe os argumentos certos."""
         nome = ctx.ID().getText()
         n = normaliza(nome)
         linha = ctx.start.line
@@ -570,6 +699,10 @@ class Analisador:
                 self.argumento_solto(a)
             if n in self.receitas_futuras:
                 self.erro(linha, f"'{nome}' é chamada antes de ser declarada")
+            elif self.globais_futuras.get(n, 0) > linha:
+                self.erro(linha, self.nao_declarado(nome, linha))
+            elif n in DICA_CHAMADA:
+                self.erro(linha, f"'{nome}' não foi declarada; na Quipo use {DICA_CHAMADA[n]}")
             else:
                 self.erro(linha, f"'{nome}' não foi declarada")
             return ERRO
@@ -580,7 +713,7 @@ class Analisador:
             self.erro(linha, f"'{nome}' não é receita{dica}")
             return ERRO
         ctx.rec = rec
-        if em_expr and rec.retorno is None:
+        if em_expr and rec.retorno is None:                                # S29
             self.erro(linha, f"'{nome}' é procedimento (não tem dá) e não pode ser usado em expressão")
         if len(args) != len(rec.params):
             for a in args:
@@ -592,7 +725,7 @@ class Analisador:
         return rec.retorno if rec.retorno is not None else ERRO
 
     def argumento_solto(self, arg, aceita_fatia=False):
-        """Analisa um argumento sem tipo esperado (ou de nativa). Devolve o tipo."""
+        """Regras S28 e S31: analisa um argumento sem tipo esperado (ou de nativa). Devolve o tipo."""
         if arg.COM() is not None:
             self.erro(arg.start.line, "com N casas só existe nos argumentos de mostre e exiba")
         e = arg.expr(0)
@@ -602,6 +735,7 @@ class Analisador:
         return self.expr(e)
 
     def argumento_receita(self, arg, p, nome_rec, linha):
+        """Regras S25, S26 e S27: o argumento combina com o parâmetro (muda, fileira, ficha)."""
         e = arg.expr(0)
         pf = posfixa_sozinha(e)
         aceita_fatia = isinstance(p.tipo, Fileira) and not p.tipo.tem_faixa
@@ -634,9 +768,10 @@ class Analisador:
             if t is not p.tipo:
                 self.erro(linha, f"{quem} é muda e espera exatamente {self.desc(p.tipo)}, veio {self.desc(t)}")
             return
-        self.compativel(p.tipo, t, e, linha)
+        self.compativel(p.tipo, t, e, linha, (f"o parâmetro {quem}", "o argumento"))
 
     def nativa(self, ctx, n, args, em_expr, linha):
+        """Regras S12 e S31: número e tipos dos argumentos das funções nativas (item III)."""
         if n in ("mostre", "exiba"):
             if em_expr:
                 self.erro(linha, f"'{n}' não devolve valor e não pode ser usada em expressão")
@@ -645,13 +780,13 @@ class Analisador:
                 t = self.expr(a.expr(0))
                 casas = None
                 if a.COM() is not None:
-                    casas = self.estatico(a.expr(1), "o número de casas")
+                    casas = self.estatico(a.expr(1), "o número de casas")   # S15
                     if casas is not None and not 0 <= casas <= 10:
                         self.erro(a.start.line, "o número de casas vai de 0 a 10")
                     if t is not ERRO and not eh_numerico(t):
                         self.erro(a.start.line, "com N casas só se aplica a valor numérico")
                 ctx.casas.append(casas)
-                if t is not ERRO and not eh_escalar(t):
+                if t is not ERRO and not eh_escalar(t):                   # S12
                     self.erro(a.start.line, f"'{n}' mostra valores básicos; fileiras e fichas não são mostradas inteiras")
             return ERRO
 
@@ -728,6 +863,7 @@ class Analisador:
         return self.passa(ctx, regras(ctx)[0])
 
     def e_logica(self, ctx):
+        """Regra S10: .e. e .ou. só com lógicos."""
         ops = regras(ctx)
         if len(ops) == 1:
             return self.passa(ctx, ops[0])
@@ -743,6 +879,7 @@ class Analisador:
         return LOGICO if ok else ERRO
 
     def e_nao(self, ctx):
+        """Regra S10: .não. só com lógico."""
         if ctx.OP_NAO() is None:
             return self.passa(ctx, regras(ctx)[0])
         t = self.expr(ctx.nao())
@@ -754,6 +891,7 @@ class Analisador:
         return LOGICO
 
     def e_igualdade(self, ctx):
+        """Regras S9 e S12: = e ~= entre valores do mesmo tipo básico (inteiro com real)."""
         ops = regras(ctx)
         if len(ops) == 1:
             return self.passa(ctx, ops[0])
@@ -770,6 +908,7 @@ class Analisador:
         return LOGICO
 
     def e_relacional(self, ctx):
+        """Regra S9: < <= > >= entre números ou entre textos; lógicos não são ordenados."""
         ops = regras(ctx)
         if len(ops) == 1:
             return self.passa(ctx, ops[0])
@@ -786,6 +925,7 @@ class Analisador:
         return ERRO
 
     def e_aritmetica(self, ctx):
+        """Regras S7, S8, S14 e S16: + - * / quociente resto, com o cálculo estático."""
         ops = regras(ctx)
         if len(ops) == 1:
             return self.passa(ctx, ops[0])
@@ -801,19 +941,19 @@ class Analisador:
             bt, bu = base(t), base(u)
             simbolo = sinal.text
             if not (eh_numerico(bt) and eh_numerico(bu)):
-                if sinal.type == P.MAIS and TEXTO in (bt, bu):
+                if sinal.type == P.MAIS and TEXTO in (bt, bu):            # S8
                     self.erro(sinal.line, "não existe concatenação de texto; use mostre[\"total: \", n]")
                 else:
                     self.erro(sinal.line, f"'{simbolo}' é para números, não {self.desc(t if not eh_numerico(bt) else u)}")
                 erro = True
                 continue
-            if sinal.type in (P.QUOCIENTE, P.RESTO):
+            if sinal.type in (P.QUOCIENTE, P.RESTO):                      # S7
                 if bt is not INTEIRO or bu is not INTEIRO:
                     self.erro(sinal.line, f"'{simbolo}' é só para inteiros; para reais use /")
                     erro = True
                     continue
                 r = INTEIRO
-            elif sinal.type == P.BARRA:
+            elif sinal.type == P.BARRA:                                   # S7
                 r = REAL
             else:
                 r = INTEIRO if (bt is INTEIRO and bu is INTEIRO) else REAL
@@ -834,6 +974,7 @@ class Analisador:
 
     @staticmethod
     def calcula(op, a, b, r):
+        """Regras S14 e S16: uma operação aritmética entre dois valores estáticos."""
         if op == P.MAIS:
             v = a + b
         elif op == P.MENOS:
@@ -851,6 +992,7 @@ class Analisador:
         return confere_int(v) if r is INTEIRO else float(v)
 
     def e_unaria(self, ctx):
+        """Regras S14 e S16: '-' unário só com número."""
         if ctx.MENOS() is None:
             return self.passa(ctx, regras(ctx)[0])
         filho = ctx.unaria()
@@ -869,6 +1011,7 @@ class Analisador:
         return base(t)
 
     def e_potencia(self, ctx):
+        """Regras S14 e S16: '^' só com números."""
         ops = regras(ctx)
         if len(ops) == 1:
             return self.passa(ctx, ops[0])
@@ -906,7 +1049,8 @@ class Analisador:
         return self.seletores(t, sels, prim.ID().getText(), ctx.start.line, posfixa=ctx)
 
     def seletores(self, t, sels, nome, linha, alvo=False, posfixa=None):
-        """Aplica uma sequência de @ e : a partir do tipo t; anota cada seletor."""
+        """Regras S17, S21 e S28: aplica uma sequência de @ e : a partir do tipo t;
+        anota cada seletor. Índice e fatia estáticos fora da fileira são erros."""
         for i, s in enumerate(sels):
             s.nome_base = nome
             if t is ERRO:
@@ -927,7 +1071,7 @@ class Analisador:
             if not isinstance(t, Fileira):
                 self.erro(linha, f"'{nome}' não é fileira; '@' acessa posição de fileira")
                 return ERRO
-            if isinstance(s, P.FatiaContext):
+            if isinstance(s, P.FatiaContext):                             # S28
                 if alvo:
                     self.erro(linha, "uma fatia não recebe atribuição; ela só aparece como argumento")
                     return ERRO
@@ -956,7 +1100,7 @@ class Analisador:
             idx = self.indice(s, linha)
             if idx is ERRO:
                 return ERRO
-            if s.est is not None and t.tem_faixa and not (t.lo <= s.est <= t.hi):
+            if s.est is not None and t.tem_faixa and not (t.lo <= s.est <= t.hi):   # S17
                 self.erro(linha, f"índice {s.est} fora da faixa {t.lo} até {t.hi} da fileira '{nome}'")
                 return ERRO
             nome = f"{nome}@{s.getText()[1:]}"
@@ -978,7 +1122,7 @@ class Analisador:
             nome = s.ID().getText()
             sim = self.procura(nome)
             if sim is None or isinstance(sim, Receita):
-                self.erro(linha, f"'{nome}' não foi declarado" if sim is None else f"'{nome}' é receita; chame com {nome}[...]")
+                self.erro(linha, self.nao_declarado(nome, linha) if sim is None else f"'{nome}' é receita; chame com {nome}[...]")
                 return ERRO
             s.sim = sim
             if base(sim.tipo) is not INTEIRO:
@@ -1001,16 +1145,21 @@ class Analisador:
     # ------------------------------------------------------------ primária
 
     def e_primaria(self, ctx):
+        """Regras S1, S18, S19 e S30: literais, nomes, chamadas e devolvido."""
         linha = ctx.start.line
         if ctx.INT_LIT() is not None:
             v = int(ctx.INT_LIT().getText())
-            if v > INT_MAX and not (v == INT_MAX + 1 and self.logo_apos_menos(ctx)):
-                self.erro(linha, f"o literal {v} não cabe em 32 bits")
+            if v > INT_MAX and not (v == INT_MAX + 1 and self.logo_apos_menos(ctx)):   # S18, S19
+                self.erro(linha, f"o literal {abreviado(str(v))} não cabe em 32 bits")
                 return ERRO
             ctx.est = v
             return INTEIRO
         if ctx.REAL_LIT() is not None:
-            ctx.est = float(ctx.REAL_LIT().getText())
+            texto = ctx.REAL_LIT().getText()
+            ctx.est = float(texto)
+            if math.isinf(ctx.est):                     # S19: passa do maior real (cerca de 1.8 x 10^308)
+                self.erro(linha, f"o literal {abreviado(texto)} não cabe em real")
+                return ERRO
             return REAL
         if ctx.TEXTO_LIT() is not None:
             ctx.est = texto_literal(ctx.TEXTO_LIT().getText())
@@ -1021,7 +1170,7 @@ class Analisador:
         if ctx.MENTIRA() is not None:
             ctx.est = False
             return LOGICO
-        if ctx.DEVOLVIDO() is not None:
+        if ctx.DEVOLVIDO() is not None:                                   # S30
             if not self.em_garante:
                 self.erro(linha, "devolvido só aparece em garante")
                 return ERRO
@@ -1035,7 +1184,7 @@ class Analisador:
                 if normaliza(nome) in NATIVAS or normaliza(nome) in self.receitas_futuras:
                     self.erro(linha, f"'{nome}' é receita; toda chamada usa colchetes: {nome}[...]")
                 else:
-                    self.erro(linha, f"'{nome}' não foi declarado")
+                    self.erro(linha, self.nao_declarado(nome, linha))
                 return ERRO
             if isinstance(sim, Receita):
                 self.erro(linha, f"'{nome}' é receita; toda chamada usa colchetes: {nome}[...]")

@@ -1,1 +1,1 @@
-Erro semântico na linha 10: esperado inteiro, veio texto
+Erro semântico na linha 10: o parâmetro 'n' de 'repete' é inteiro, mas o argumento é texto

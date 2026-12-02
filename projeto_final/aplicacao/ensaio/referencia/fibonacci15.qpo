@@ -1,0 +1,14 @@
+# Solução de controle escrita pela dupla (NÃO é código da LLM): prompt B3
+# Sintaxe da especificação de 28 páginas: a receita vem antes da chamada e o 'exige'
+# garante que todos os termos cabem no inteiro de 32 bits.
+receita mostra_fibonacci usa n é inteiro exige n >= 1 .e. n <= 45 <<
+    a é inteiro vale 0
+    b é inteiro vale 1
+    conte i em 1 até n <<
+        mostre[a]
+        prox é inteiro vale a + b
+        a recebe b
+        b recebe prox
+    >>
+>>
+mostra_fibonacci[pegue_inteiro[]]

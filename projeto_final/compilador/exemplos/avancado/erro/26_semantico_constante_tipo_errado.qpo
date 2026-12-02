@@ -1,0 +1,8 @@
+# Erro semântico: constante 'fixo em' com valor de outro tipo (texto numa constante real)
+PI é real fixo em "3.14"
+
+receita area usa r é real dá real <<
+    devolva PI * r * r
+>>
+
+mostre[area[2.0], " ", PI * 2.0]

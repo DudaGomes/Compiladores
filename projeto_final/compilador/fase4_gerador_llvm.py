@@ -21,10 +21,10 @@ from QuipoParser import QuipoParser as P
 from fase3_semantica import posfixa_sozinha, regras, tokens, depois_de, Analisador
 from tipos import INTEIRO, LOGICO, REAL, TEXTO, Faixa, Ficha, Fileira, base, normaliza
 
-I1, I8, I32, F64, VOID = ir.IntType(1), ir.IntType(8), ir.IntType(32), ir.DoubleType(), ir.VoidType()
+I1, I8, I32, I64, F64, VOID = ir.IntType(1), ir.IntType(8), ir.IntType(32), ir.IntType(64), ir.DoubleType(), ir.VoidType()
 PTR8, PI32, PF64 = I8.as_pointer(), I32.as_pointer(), F64.as_pointer()
 
-# funções da biblioteca de execução (runtime.c): nome -> (retorno, parâmetros)
+# funções da biblioteca de execução (ambiente_execucao.c): nome -> (retorno, parâmetros)
 RUNTIME = {
     "qp_erro": (VOID, [I32, PTR8]),
     "qp_erro_estouro": (VOID, [I32]),
@@ -57,12 +57,19 @@ RUNTIME = {
     "qp_pegue_real": (F64, [I32]),
     "qp_pegue_texto": (PTR8, [I32]),
     "qp_fim": (VOID, []),
+    "qp_aloca": (PTR8, [I64]),
+    "free": (VOID, [PTR8]),
+    "qp_confere_pilha": (VOID, []),
 }
 for _op in ("soma", "produto", "maior", "menor"):
     RUNTIME[f"qp_{_op}_inteiro"] = (I32, [PI32, I32, I32])
     RUNTIME[f"qp_{_op}_real"] = (F64, [PF64, I32, I32])
 RUNTIME["qp_media_inteiro"] = (F64, [PI32, I32, I32])
 RUNTIME["qp_media_real"] = (F64, [PF64, I32, I32])
+
+# Variáveis locais de uma receita ficam na pilha (alloca) até somarem este tamanho;
+# as que passam disso vão para o heap (qp_aloca no início, free antes de cada ret).
+LIMITE_PILHA = 64 * 1024
 
 COMPARACAO = {P.IGUAL: "==", P.DIFERENTE: "!=", P.MENOR: "<", P.MENOR_IG: "<=", P.MAIOR: ">", P.MAIOR_IG: ">="}
 
@@ -105,6 +112,8 @@ class Gerador:
         self.garante = None
         self.devolvido = None
         self.linha_chamada = None
+        self.na_pilha = 0         # bytes de locais da função atual já postos na pilha
+        self.no_heap = []         # locais da função atual postos no heap (liberados em cada ret)
 
     # ------------------------------------------------------------ apoio
 
@@ -196,15 +205,26 @@ class Gerador:
 
     def local(self, tipo, nome):
         """Espaço de uma variável local, reservado no bloco de entrada (uma vez por chamada,
-        mesmo que a declaração esteja dentro de um laço). Até 256 KB fica na pilha (alloca);
-        acima disso (fileiras grandes), no heap, porque a pilha tem só alguns megabytes."""
+        mesmo que a declaração esteja dentro de um laço). Enquanto as locais da função somam
+        até LIMITE_PILHA, ficam na pilha (alloca); as que passam disso (fileiras grandes) vão
+        para o heap, para que cada chamada gaste pouca pilha e a recursão possa ir fundo.
+        O que vai para o heap é liberado em cada saída da função (ver devolve)."""
         tamanho = tamanho_bytes(tipo)
-        if tamanho <= 256 * 1024:
+        if self.na_pilha + tamanho <= LIMITE_PILHA:
+            self.na_pilha += tamanho
             return self.ba.alloca(tipo, name=nome)
-        if "qp_aloca" not in self.funcoes:
-            self.funcoes["qp_aloca"] = ir.Function(self.m, ir.FunctionType(PTR8, [ir.IntType(64)]), "qp_aloca")
-        bruto = self.ba.call(self.funcoes["qp_aloca"], [ir.Constant(ir.IntType(64), tamanho)])
+        bruto = self.ba.call(self.rt("qp_aloca"), [ir.Constant(I64, tamanho)], name=nome + ".heap")
+        self.no_heap.append(bruto)
         return self.ba.bitcast(bruto, tipo.as_pointer(), name=nome)
+
+    def devolve(self, valor=None):
+        """Sai da função atual (ret): antes, libera as locais que foram para o heap."""
+        for bruto in self.no_heap:
+            self.chama("free", bruto)
+        if valor is None:
+            self.b.ret_void()
+        else:
+            self.b.ret(valor)
 
     def nova_funcao(self, fn):
         self.fn = fn
@@ -213,6 +233,7 @@ class Gerador:
         self.ba = ir.IRBuilder(entrada)
         self.b = ir.IRBuilder(inicio)
         self.inicio = inicio
+        self.na_pilha, self.no_heap = 0, []
 
     def fecha_funcao(self):
         self.ba.branch(self.inicio)
@@ -233,7 +254,7 @@ class Gerador:
             elif isinstance(filho, P.SentencaContext):
                 self.sentenca(filho)
         self.chama("qp_fim")
-        self.b.ret(ir.Constant(I32, 0))
+        self.devolve(ir.Constant(I32, 0))
         self.fecha_funcao()
         return self.m
 
@@ -255,9 +276,10 @@ class Gerador:
         fn = ir.Function(self.m, ir.FunctionType(ret, tipos), self.m.get_unique_name("qr_" + nome_ir(rec.nome)))
         rec.ir = fn
         salvo = (self.fn, self.ba, self.b, self.inicio, self.saidas, self.rec, self.garante,
-                 self.devolvido, self.linha_chamada)
+                 self.devolvido, self.linha_chamada, self.na_pilha, self.no_heap)
         self.nova_funcao(fn)
         self.saidas, self.rec = [], rec
+        self.chama("qp_confere_pilha")        # recursão sem fim: para com "pilha esgotada"
         for p, a in zip(rec.params, fn.args):
             a.name = nome_ir(p.nome)
             if isinstance(p.tipo, (Fileira, Ficha)) or p.muda:
@@ -279,10 +301,10 @@ class Gerador:
                 self.chama("qp_erro_sem_devolva", self.linha_chamada, nome)
                 self.b.unreachable()
             else:
-                self.b.ret_void()
+                self.devolve()
         self.fecha_funcao()
         (self.fn, self.ba, self.b, self.inicio, self.saidas, self.rec, self.garante,
-         self.devolvido, self.linha_chamada) = salvo
+         self.devolvido, self.linha_chamada, self.na_pilha, self.no_heap) = salvo
 
     # ------------------------------------------------------------ sentenças
 
@@ -470,13 +492,13 @@ class Gerador:
         rec = self.rec
         linha = ctx.start.line
         if rec.retorno is None:
-            self.b.ret_void()
+            self.devolve()
         else:
             v = self.valor_para(ctx.expr(), rec.retorno, linha)
             if self.garante is not None:
                 self.b.store(v, self.devolvido)
                 self.falha_se(self.b.not_(self.val(self.garante)), "qp_erro_garante", self.L(linha), self.texto(rec.nome))
-            self.b.ret(v)
+            self.devolve(v)
         self.depois_de_salto()
 
     # ------------------------------------------------------------ chamadas
@@ -511,9 +533,11 @@ class Gerador:
     def nativa(self, ctx, n, args, linha):
         L = self.L(linha)
         if n in ("mostre", "exiba"):
-            for a, casas in zip(args, ctx.casas):
-                e = a.expr(0)
-                t, v = base(e.t), self.val(e)
+            # Como em toda chamada, primeiro todos os argumentos são calculados, da esquerda
+            # para a direita; só depois algo é escrito. Assim um erro de execução num argumento
+            # (ou uma receita que também escreve) não deixa uma linha pela metade.
+            valores = [(base(a.expr(0).t), self.val(a.expr(0))) for a in args]
+            for (t, v), casas in zip(valores, ctx.casas):
                 if t is INTEIRO and casas is None:
                     self.chama("qp_mostra_inteiro", v)
                 elif t in (INTEIRO, REAL):

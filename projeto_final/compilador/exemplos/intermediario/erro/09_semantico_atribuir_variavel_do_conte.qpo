@@ -1,4 +1,4 @@
-# procura o primeiro múltiplo de 7 tentando pular a variável do conte
+# procura o primeiro múltiplo de 7: a variável do conte recebe valor para encerrar o laço (ela não pode receber atribuição)
 conte i em 1 até 100 <<
     quando i resto 7 = 0 <<
         mostre["Primeiro múltiplo de 7: ", i]

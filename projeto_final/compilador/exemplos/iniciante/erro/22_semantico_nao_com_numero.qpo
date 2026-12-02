@@ -1,0 +1,4 @@
+# Frequência: '.não.' só nega valores lógicos, e 'faltas' é um número
+faltas é inteiro vale 3
+sem_faltas é lógico vale .não. faltas
+mostre["Sem faltas? ", sem_faltas]

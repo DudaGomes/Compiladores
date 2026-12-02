@@ -1,1 +1,1 @@
-Erro sintático na linha 2: os parâmetros vêm depois de 'usa', sem parênteses: receita quadrado usa a é inteiro, b é inteiro dá TIPO << ... >>
+Erro sintático na linha 2: os parâmetros vêm depois de 'usa', sem parênteses: receita quadrado usa NOME é TIPO, NOME é TIPO dá TIPO << ... >>

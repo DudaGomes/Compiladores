@@ -1,0 +1,10 @@
+# Solução de controle escrita pela dupla (NÃO é código da LLM): prompt B2
+# Sintaxe da especificação de 28 páginas.
+# O maior começa no primeiro número lido, e não em 0, para funcionar com todos negativos.
+QTD é inteiro fixo em 20
+maior é real vale pegue_real[]
+conte i em 2 até QTD <<
+    x é real vale pegue_real[]
+    quando x > maior << maior recebe x >>
+>>
+mostre["Maior: ", maior com 2 casas]

@@ -88,6 +88,15 @@ def base(t):
     return t.base if isinstance(t, Faixa) else t
 
 
+def celulas(t):
+    """Quantos valores simples um tipo guarda (uma fileira de 10 fichas de 3 campos: 30)."""
+    if isinstance(t, Fileira) and t.tem_faixa:
+        return (t.hi - t.lo + 1) * celulas(t.elem)
+    if isinstance(t, Ficha):
+        return sum(celulas(c[1]) for c in t.campos.values())
+    return 1
+
+
 def eh_numerico(t):
     return base(t) in (INTEIRO, REAL)
 

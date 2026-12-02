@@ -3,14 +3,24 @@
 Roteiro de uso, sempre numa **conversa nova** com a LLM:
 
 1. Enviar o **prompt de ensino** (seção A) com dois anexos:
-   - `especificacao/Especificacao_Quipo.pdf` (a especificação entregue em 30/11);
-   - `aplicacao/guia_quipo_para_llm.md` (o guia resumido, com o checklist da seção 7).
+   - `especificacao/Especificacao_Quipo.pdf` (a especificação de 28 páginas entregue em 30/11);
+   - `aplicacao/guia_quipo_para_llm.md` (o guia resumido, escrito para essa mesma especificação, com as
+     mensagens de erro na seção 6 e o checklist na seção 7).
 2. Na mesma conversa, enviar **um prompt de algoritmo por vez** (seção B), na ordem 1, 2, 3.
 3. Colar o código que a LLM devolver em `aplicacao/ensaio/<nome>.qpo`, compilar e executar (comandos no
-   `relatorio_aplicacao.md`, ou tudo de uma vez com `sh aplicacao/ensaio/conferir.sh`).
+   `relatorio_aplicacao.md`, a partir de `projeto_final/compilador/`, ou tudo de uma vez com
+   `sh aplicacao/ensaio/conferir.sh` a partir de `projeto_final/`; o certo é terminar com
+   `falhas: 0   sem código ainda: 0`). O código do ensaio de 01/12 fica em
+   `aplicacao/ensaio/ensaio_0112/` (histórico: feito com o guia da versão antiga da linguagem) e as
+   soluções de controle da dupla (que **não** são da LLM) em `aplicacao/ensaio/referencia/`; nenhum dos
+   dois ocupa os nomes que o `conferir.sh` lê.
 4. Se o compilador acusar erro, enviar o **prompt de correção** (seção C) com a mensagem do compilador
    colada sem edição. Se compilar mas a saída sair errada, usar o prompt da seção D.
 5. Anotar cada rodada (prompt enviado, mensagem do compilador, resultado) na tabela do relatório.
+
+Antes do dia, ensaiar este roteiro inteiro uma vez, numa conversa nova, com os prompts A, B1, B2 e B3
+**exatamente** como estão aqui: o ensaio de 01/12 usou pedidos mais simples e o guia da versão antiga da
+linguagem (especificação de 17 páginas), então nem os prompts B nem o guia novo foram testados numa LLM.
 
 Regras que seguimos para o ensaio ser honesto:
 - Só entra no `.qpo` o código que a LLM escreveu. Nós **não** corrigimos nada à mão.
@@ -27,8 +37,9 @@ Regras que seguimos para o ensaio ser honesto:
 > Em anexo estão:
 > 1. **Especificacao_Quipo.pdf**: a especificação oficial da linguagem (léxico, sintaxe, tipos e
 >    semântica). Ela é a fonte da verdade.
-> 2. **guia_quipo_para_llm.md**: um guia resumido com as regras de ouro, a referência rápida, a tabela
->    "NÃO escreva → escreva", programas completos que compilam e o checklist final.
+> 2. **guia_quipo_para_llm.md**: um guia resumido com as regras de ouro, um gabarito de programa, a
+>    referência rápida, a tabela "NÃO escreva → escreva", receitas prontas de algoritmos comuns,
+>    programas completos que compilam, as mensagens de erro do compilador e o checklist final.
 >
 > Regras para todas as respostas desta conversa:
 > - Use **somente** o que está nesses dois documentos. Não invente palavras-chave, funções nativas nem
@@ -95,11 +106,11 @@ Usar quando `./quipo` terminar com código 1. Colar **todas** as linhas que o co
 >
 > ```text
 > [colar aqui a saída do compilador, por exemplo:
-> Erro sintático na linha 4: para atribuir use 'recebe' (o '=' só compara)]
+> Erro sintático na linha 4: '=' só compara; a atribuição é feita com recebe (x recebe 5)]
 > ```
 >
 > Corrija o programa usando **somente** a especificação e o guia. Procure a mensagem na **seção 6 do guia**
-> ("Erros de compilação frequentes"), corrija a linha indicada e confira se o mesmo erro não se repete em
+> ("Erros frequentes"), corrija a linha indicada e confira se o mesmo erro não se repete em
 > outras linhas. O compilador para no primeiro erro sintático, então revise o programa inteiro com o
 > **checklist da seção 7** antes de responder. Devolva o programa **inteiro** corrigido num único bloco
 > de código.
@@ -108,8 +119,9 @@ Usar quando `./quipo` terminar com código 1. Colar **todas** as linhas que o co
 
 ## D. Prompt de correção (compilou, mas a saída está errada)
 
-Usar quando o programa compilar e a saída não bater com a esperada (não custa ponto de compilação, mas o
-algoritmo só pontua se executar corretamente).
+Usar quando o programa compilar e a saída não bater com a esperada, ou quando ele parar com
+`Erro de execução na linha N: ...` (não custa ponto de compilação, mas o algoritmo só pontua se executar
+corretamente). Se houver erro de execução, ele entra na "Saída obtida".
 
 > O programa compilou, mas com a entrada abaixo a saída não é a esperada.
 >
@@ -126,5 +138,6 @@ algoritmo só pontua se executar corretamente).
 > [colar o que o programa mostrou]
 > ```
 >
-> Encontre o erro de lógica ou de formato, corrija usando somente a especificação e o guia, revise com o
-> checklist da seção 7 e devolva o programa **inteiro** corrigido num único bloco de código.
+> Encontre o erro de lógica ou de formato (os erros de execução estão explicados na seção 6 do guia),
+> corrija usando somente a especificação e o guia, revise com o checklist da seção 7 e devolva o programa
+> **inteiro** corrigido num único bloco de código.

@@ -1,52 +1,91 @@
-Saída real dos comandos da seção 3 de roteiro_etapa2.md (gerada em 01/12, compilador da especificação de 28 páginas).
-A IR mostra o triplo da máquina onde foi gerada; no Mac aparece arm64-apple-darwin.
+Saídas reais da demonstração (compilador/demo.sh; os mesmos comandos da seção 3 do roteiro)
+Gerado em 02/12/2026 01:03 com Python 3.14.6 e Apple clang version 21.0.0 (clang-2100.1.1.101)
+Pasta: projeto_final/compilador. Os arquivos temporários ficam em /tmp/quipo_demo_sh (apagada no fim).
+Na seção 3 do roteiro, feita à mão, a pasta é D=/tmp/quipo_demo; as saídas são as mesmas.
+A IR mostra o triplo da máquina onde foi gerada (aqui, arm64-apple-darwin).
 
-========== D1. Iniciante, correto (item d)
-$ cat exemplos/iniciante/ok/08_todos_os_tipos_e_operadores.qpo
-# Iniciante: declaração, operação, entrada e saída
-# com todos os tipos (básicos e derivados) e todos os operadores.
+===================================================================== ./demo.sh 0
 
-# ---- tipos básicos, lidos da entrada
-nome é texto vale pegue_texto[]
-idade é inteiro vale pegue_inteiro[]
-altura é real vale pegue_real[]
-ativo é lógico vale verdade
-peso é real vale 70                         # o inteiro 70 vira 70.0
-LIMITE é inteiro fixo em 3                  # constante
+ D0. Conferência do ambiente e lista de passos 
 
-# ---- tipos derivados
-tipo Nota é real 0.0 até 10.0               # tipo com faixa
-notas é fileira 1 até LIMITE de Nota        # fileira (vetor)
-ficha Pessoa <<                             # ficha (registro)
-    nome é texto
-    idade é inteiro
->>
-p é Pessoa
-p:nome recebe nome
-p:idade recebe idade
-notas@1 recebe pegue_real[]
-notas@2 recebe pegue_real[]
-notas@3 recebe pegue_real[]
-
-# ---- operadores aritméticos (binários e unário)
-mostre["soma: ", idade + 10, "  diferença: ", idade - 10, "  produto: ", idade * 2]
-mostre["divisão: ", idade / 4, "  quociente: ", idade quociente 4, "  resto: ", idade resto 4]
-mostre["potência: ", 2 ^ 10, "  troca de sinal: ", -idade, "  -2 ^ 2 = ", -2 ^ 2]
-mostre["IMC: ", peso / altura ^ 2 com 1 casa]
-
-# ---- operadores relacionais e lógicos
-mostre["maior de idade: ", idade >= 18, "  é 30: ", idade = 30, "  não é 30: ", idade ~= 30]
-mostre["entre 18 e 65: ", idade > 17 .e. idade < 66, "  extremos: ", idade < 18 .ou. idade > 65]
-mostre["inativo: ", .não. ativo, "  nome antes de M: ", nome < "M"]
-
-# ---- saída de fileira e ficha, campo a campo, e nativas
-mostre[p:nome, " tem ", p:idade, " anos e ", tamanho[p:nome], " letras no nome"]
-mostre["notas: ", notas@1, " ", notas@2, " ", notas@3]
-mostre["média: ", media_de[notas] com 1 casa, "  maior: ", maior_de[notas], "  soma: ", soma_de[notas]]
-mostre["raiz da altura: ", raiz[altura] com 3 casas, "  arredondada: ", arredonde[altura], "  absoluto: ", absoluto[-idade]]
-$ ./quipo -o $D/tipos < exemplos/iniciante/ok/08_todos_os_tipos_e_operadores.qpo > /dev/null; echo "código: $?"
+$ python3 --version
+Python 3.14.6
 código: 0
-$ $D/tipos < exemplos/iniciante/ok/08_todos_os_tipos_e_operadores.in
+
+$ clang --version | head -1
+Apple clang version 21.0.0 (clang-2100.1.1.101)
+código: 0
+
+Passos:
+  ./demo.sh 1   Iniciante, correto: todos os tipos e operadores, com entrada e saída (item d)
+  ./demo.sh 2   Intermediário, correto: durante, quando, conte, conforme e basta (item e)
+  ./demo.sh 3   Avançado, correto: receitas com muda, contratos, fatia e conforme (item f)
+  ./demo.sh 4   LLVM IR impressa pelo compilador: faixa, curto-circuito, exige, estouro (itens b e c.III)
+  ./demo.sh 5   O erro de compilação vai para a SAÍDA PADRÃO, com código 1 (item c.II)
+  ./demo.sh 6   Erros léxicos (item d)
+  ./demo.sh 7   Erros sintáticos (item e)
+  ./demo.sh 8   Erro semântico (item f)
+  ./demo.sh 9   Vários erros semânticos de uma vez, sem cascata (item f)
+  ./demo.sh 10  Erros de execução: exige, faixa e pilha esgotada (item f)
+  ./demo.sh 11  Todos os exemplos: python3 testar.py (fechamento e ponto extra)
+  ./demo.sh 12  Extra: programa pedido na hora (quadrados de 1 a 10)
+
+Fim da demonstração.
+
+===================================================================== yes '' | ./demo.sh   (passos 1 a 11; o Enter das pausas vem do yes)
+
+ D1. Iniciante, correto: todos os tipos e operadores, com entrada e saída (item d) 
+
+$ cat -n exemplos/iniciante/ok/08_todos_os_tipos_e_operadores.qpo
+     1	# Iniciante: declaração, operação, entrada e saída
+     2	# com todos os tipos (básicos e derivados) e todos os operadores.
+     3	
+     4	# ---- tipos básicos, lidos da entrada
+     5	nome é texto vale pegue_texto[]
+     6	idade é inteiro vale pegue_inteiro[]
+     7	altura é real vale pegue_real[]
+     8	ativo é lógico vale verdade
+     9	peso é real vale 70                         # o inteiro 70 vira 70.0
+    10	LIMITE é inteiro fixo em 3                  # constante
+    11	
+    12	# ---- tipos derivados
+    13	tipo Nota é real 0.0 até 10.0               # tipo com faixa
+    14	notas é fileira 1 até LIMITE de Nota        # fileira (vetor)
+    15	ficha Pessoa <<                             # ficha (registro)
+    16	    nome é texto
+    17	    idade é inteiro
+    18	>>
+    19	p é Pessoa
+    20	p:nome recebe nome
+    21	p:idade recebe idade
+    22	notas@1 recebe pegue_real[]
+    23	notas@2 recebe pegue_real[]
+    24	notas@3 recebe pegue_real[]
+    25	
+    26	# ---- operadores aritméticos (binários e unário)
+    27	mostre["soma: ", idade + 10, "  diferença: ", idade - 10, "  produto: ", idade * 2]
+    28	mostre["divisão: ", idade / 4, "  quociente: ", idade quociente 4, "  resto: ", idade resto 4]
+    29	mostre["potência: ", 2 ^ 10, "  troca de sinal: ", -idade, "  -2 ^ 2 = ", -2 ^ 2]
+    30	mostre["IMC: ", peso / altura ^ 2 com 1 casa]
+    31	
+    32	# ---- operadores relacionais e lógicos
+    33	mostre["maior de idade: ", idade >= 18, "  é 30: ", idade = 30, "  não é 30: ", idade ~= 30]
+    34	mostre["entre 18 e 65: ", idade > 17 .e. idade < 66, "  extremos: ", idade < 18 .ou. idade > 65]
+    35	mostre["inativo: ", .não. ativo, "  nome antes de M: ", nome < "M"]
+    36	
+    37	# ---- saída de fileira e ficha, campo a campo, e nativas
+    38	mostre[p:nome, " tem ", p:idade, " anos e ", tamanho[p:nome], " letras no nome"]
+    39	mostre["notas: ", notas@1, " ", notas@2, " ", notas@3]
+    40	mostre["média: ", media_de[notas] com 1 casa, "  maior: ", maior_de[notas], "  soma: ", soma_de[notas]]
+    41	mostre["raiz da altura: ", raiz[altura] com 3 casas, "  arredondada: ", arredonde[altura], "  absoluto: ", absoluto[-idade]]
+
+$ ./quipo -o /tmp/quipo_demo_sh/tipos < exemplos/iniciante/ok/08_todos_os_tipos_e_operadores.qpo > /dev/null
+código: 0
+
+$ cat exemplos/iniciante/ok/08_todos_os_tipos_e_operadores.in
+Ana 30 1.65 7.5 9.0 6.0
+
+$ /tmp/quipo_demo_sh/tipos < exemplos/iniciante/ok/08_todos_os_tipos_e_operadores.in
 soma: 40  diferença: 20  produto: 60
 divisão: 7.50  quociente: 7  resto: 2
 potência: 1024  troca de sinal: -30  -2 ^ 2 = -4
@@ -58,69 +97,82 @@ Ana tem 30 anos e 3 letras no nome
 notas: 7.50 9.00 6.00
 média: 7.5  maior: 9.00  soma: 22.50
 raiz da altura: 1.285  arredondada: 2  absoluto: 30
-
-========== D2. Intermediário, correto (item e)
-$ cat exemplos/intermediario/ok/08_leitura_conforme_e_basta.qpo
-# Intermediário: atribuição, condicional (quando, conforme)
-# e repetição (durante, conte, basta).
-
-# ---- lê números até a entrada acabar (durante + acabou)
-dados é fileira 1 até 100 de inteiro
-n é inteiro vale 0
-durante .não. acabou[] .e. n < 100 <<
-    n recebe n + 1
-    dados@n recebe pegue_inteiro[]
->>
-mostre["lidos: ", n]
-
-# ---- conte, quando ... contrario quando ... contrario
-pares é inteiro vale 0
-conte i em 1 até n <<
-    quando dados@i resto 2 = 0 <<
-        pares recebe pares + 1
-    >> contrario quando dados@i < 0 <<
-        mostre[dados@i, " é negativo e ímpar"]
-    >> contrario <<
-        mostre[dados@i, " é ímpar"]
-    >>
->>
-mostre["pares: ", pares]
-
-# ---- conte para trás com pulando
-exiba["de trás para frente: "]
-conte i em n até 1 pulando -1 << exiba[dados@i, " "] >>
-mostre[]
-
-# ---- conforme (seleção completa) com faixas e contrario
-conte i em 1 até n <<
-    conforme dados@i <<
-        sendo 0 << mostre[dados@i, ": zero"] >>
-        sendo 1 até 9 << mostre[dados@i, ": um dígito"] >>
-        sendo 10 até 99, -99 até -10 << mostre[dados@i, ": dois dígitos"] >>
-        contrario << mostre[dados@i, ": outro"] >>
-    >>
->>
-
-# ---- conforme sem contrario: os ramos cobrem a faixa inteira do tipo
-tipo Mes é inteiro 1 até 12
-m é Mes vale 1
-conforme m <<
-    sendo 12, 1 até 2 << mostre["mês ", m, ": verão"] >>
-    sendo 3 até 5 << mostre["mês ", m, ": outono"] >>
-    sendo 6 até 8 << mostre["mês ", m, ": inverno"] >>
-    sendo 9 até 11 << mostre["mês ", m, ": primavera"] >>
->>
-
-# ---- basta: primeira posição com valor maior que 50
-achou é inteiro vale 0
-conte i em 1 até n <<
-    basta quando dados@i > 50
-    achou recebe i
->>
-mostre["posições antes do primeiro valor > 50: ", achou]
-$ ./quipo -o $D/inter < exemplos/intermediario/ok/08_leitura_conforme_e_basta.qpo > /dev/null; echo "código: $?"
 código: 0
-$ $D/inter < exemplos/intermediario/ok/08_leitura_conforme_e_basta.in
+
+  >> compilou com código 0; o executável leu a entrada padrão (pegue_texto, pegue_inteiro, pegue_real)
+
+  >> linhas 13-19: tipo com faixa, fileira e ficha; linhas 27-35: todos os operadores
+
+---- Enter para continuar (próximo: D2) ----
+
+ D2. Intermediário, correto: durante, quando, conte, conforme e basta (item e) 
+
+$ cat -n exemplos/intermediario/ok/08_leitura_conforme_e_basta.qpo
+     1	# Intermediário: atribuição, condicional (quando, conforme)
+     2	# e repetição (durante, conte, basta).
+     3	
+     4	# ---- lê números até a entrada acabar (durante + acabou)
+     5	dados é fileira 1 até 100 de inteiro
+     6	n é inteiro vale 0
+     7	durante .não. acabou[] .e. n < 100 <<
+     8	    n recebe n + 1
+     9	    dados@n recebe pegue_inteiro[]
+    10	>>
+    11	mostre["lidos: ", n]
+    12	
+    13	# ---- conte, quando ... contrario quando ... contrario
+    14	pares é inteiro vale 0
+    15	conte i em 1 até n <<
+    16	    quando dados@i resto 2 = 0 <<
+    17	        pares recebe pares + 1
+    18	    >> contrario quando dados@i < 0 <<
+    19	        mostre[dados@i, " é negativo e ímpar"]
+    20	    >> contrario <<
+    21	        mostre[dados@i, " é ímpar"]
+    22	    >>
+    23	>>
+    24	mostre["pares: ", pares]
+    25	
+    26	# ---- conte para trás com pulando
+    27	exiba["de trás para frente: "]
+    28	conte i em n até 1 pulando -1 << exiba[dados@i, " "] >>
+    29	mostre[]
+    30	
+    31	# ---- conforme (seleção completa) com faixas e contrario
+    32	conte i em 1 até n <<
+    33	    conforme dados@i <<
+    34	        sendo 0 << mostre[dados@i, ": zero"] >>
+    35	        sendo 1 até 9 << mostre[dados@i, ": um dígito"] >>
+    36	        sendo 10 até 99, -99 até -10 << mostre[dados@i, ": dois dígitos"] >>
+    37	        contrario << mostre[dados@i, ": outro"] >>
+    38	    >>
+    39	>>
+    40	
+    41	# ---- conforme sem contrario: os ramos cobrem a faixa inteira do tipo
+    42	tipo Mes é inteiro 1 até 12
+    43	m é Mes vale 1
+    44	conforme m <<
+    45	    sendo 12, 1 até 2 << mostre["mês ", m, ": verão"] >>
+    46	    sendo 3 até 5 << mostre["mês ", m, ": outono"] >>
+    47	    sendo 6 até 8 << mostre["mês ", m, ": inverno"] >>
+    48	    sendo 9 até 11 << mostre["mês ", m, ": primavera"] >>
+    49	>>
+    50	
+    51	# ---- basta: primeira posição com valor maior que 50
+    52	achou é inteiro vale 0
+    53	conte i em 1 até n <<
+    54	    basta quando dados@i > 50
+    55	    achou recebe i
+    56	>>
+    57	mostre["posições antes do primeiro valor > 50: ", achou]
+
+$ ./quipo -o /tmp/quipo_demo_sh/inter < exemplos/intermediario/ok/08_leitura_conforme_e_basta.qpo > /dev/null
+código: 0
+
+$ cat exemplos/intermediario/ok/08_leitura_conforme_e_basta.in
+4 17 0 -15 88 3 120
+
+$ /tmp/quipo_demo_sh/inter < exemplos/intermediario/ok/08_leitura_conforme_e_basta.in
 lidos: 7
 17 é ímpar
 -15 é negativo e ímpar
@@ -136,88 +188,101 @@ de trás para frente: 120 3 88 -15 0 17 4
 120: outro
 mês 1: verão
 posições antes do primeiro valor > 50: 4
-
-========== D3. Avançado, correto (item f)
-$ cat exemplos/avancado/ok/10_turma_muda_contratos_e_fatia.qpo
-# Avançado: receitas com tipos básicos e derivados,
-# escopo local e global, constantes, muda e contratos.
-
-TAXA é real fixo em 0.10                    # constante global
-chamadas é inteiro vale 0                   # variável global
-tipo Nota é real 0.0 até 10.0
-ficha Aluno <<
-    nome é texto
-    nota é Nota
->>
-
-# tipo básico: recursão e exigência (pré-condição)
-receita fatorial usa n é inteiro dá inteiro exige n >= 0 .e. n <= 12 garante devolvido >= 1 <<
-    chamadas recebe chamadas + 1            # altera a global
-    quando n <= 1 << devolva 1 >>
-    devolva n * fatorial[n - 1]
->>
-
-# fileira de qualquer faixa (só leitura) e devolução de tipo com faixa
-receita media_turma usa t é fileira de Aluno dá Nota <<
-    soma é real vale 0.0                    # variável local
-    conte i em primeiro_indice[t] até ultimo_indice[t] <<
-        soma recebe soma + t@i:nota
-    >>
-    devolva soma / tamanho[t]
->>
-
-# muda: a receita altera a fileira de quem chamou
-receita ordena usa muda t é fileira de Aluno <<
-    conte i em primeiro_indice[t] até ultimo_indice[t] - 1 <<
-        conte j em i + 1 até ultimo_indice[t] <<
-            quando t@j:nota > t@i:nota <<
-                aux é Aluno                 # local dentro do laço
-                aux recebe t@i              # ficha copiada inteira
-                t@i recebe t@j
-                t@j recebe aux
-            >>
-        >>
-    >>
->>
-
-# ficha por referência (só leitura) e lógico como resultado
-receita aprovado usa a é Aluno, corte é Nota dá lógico <<
-    devolva a:nota >= corte
->>
-
-# muda com tipos básicos: devolve dois resultados
-receita divide usa a é inteiro, b é inteiro, muda q é inteiro, muda r é inteiro exige b ~= 0 <<
-    q recebe a quociente b
-    r recebe a resto b
->>
-
-# procedimento sem parâmetros que lê globais
-receita relatorio <<
-    mostre["chamadas de fatorial: ", chamadas, "  taxa: ", TAXA com 2 casas]
->>
-
-QTD é inteiro fixo em 4
-turma é fileira 1 até QTD de Aluno
-conte i em 1 até QTD <<
-    turma@i:nome recebe pegue_texto[]
-    turma@i:nota recebe pegue_real[]
->>
-ordena[turma]
-conte i em 1 até QTD <<
-    quando aprovado[turma@i, 7.0] << mostre[turma@i:nome, ": ", turma@i:nota com 1 casa, " aprovado"] >>
-    contrario << mostre[turma@i:nome, ": ", turma@i:nota com 1 casa, " reprovado"] >>
->>
-mostre["média da turma: ", media_turma[turma] com 2 casas]
-mostre["média dos 2 melhores: ", media_turma[turma@(1 até 2)] com 2 casas]    # fatia
-mostre["6! = ", fatorial[6]]
-q é inteiro
-r é inteiro
-divide[17, 5, q, r]
-mostre["17 = 5 x ", q, " + ", r]
-relatorio[]
-$ ./quipo -o $D/turma < exemplos/avancado/ok/10_turma_muda_contratos_e_fatia.qpo > /dev/null; echo "código: $?"
 código: 0
-$ $D/turma < exemplos/avancado/ok/10_turma_muda_contratos_e_fatia.in
+
+  >> linha 7: durante até a entrada acabar; 28: conte para trás; 33 e 44: conforme; 54: basta quando
+
+  >> o conforme da linha 44 não tem contrario: o compilador conferiu que os ramos cobrem 1 até 12
+
+---- Enter para continuar (próximo: D3) ----
+
+ D3. Avançado, correto: receitas com muda, contratos, fatia e conforme (item f) 
+
+$ cat -n exemplos/avancado/ok/10_turma_muda_contratos_e_fatia.qpo
+     1	# Avançado: receitas com tipos básicos e derivados,
+     2	# escopo local e global, constantes, muda e contratos.
+     3	
+     4	TAXA é real fixo em 0.10                    # constante global
+     5	chamadas é inteiro vale 0                   # variável global
+     6	tipo Nota é real 0.0 até 10.0
+     7	ficha Aluno <<
+     8	    nome é texto
+     9	    nota é Nota
+    10	>>
+    11	
+    12	# tipo básico: recursão e exigência (pré-condição)
+    13	receita fatorial usa n é inteiro dá inteiro exige n >= 0 .e. n <= 12 garante devolvido >= 1 <<
+    14	    chamadas recebe chamadas + 1            # altera a global
+    15	    quando n <= 1 << devolva 1 >>
+    16	    devolva n * fatorial[n - 1]
+    17	>>
+    18	
+    19	# fileira de qualquer faixa (só leitura) e devolução de tipo com faixa
+    20	receita media_turma usa t é fileira de Aluno dá Nota <<
+    21	    soma é real vale 0.0                    # variável local
+    22	    conte i em primeiro_indice[t] até ultimo_indice[t] <<
+    23	        soma recebe soma + t@i:nota
+    24	    >>
+    25	    devolva soma / tamanho[t]
+    26	>>
+    27	
+    28	# muda: a receita altera a fileira de quem chamou
+    29	receita ordena usa muda t é fileira de Aluno <<
+    30	    conte i em primeiro_indice[t] até ultimo_indice[t] - 1 <<
+    31	        conte j em i + 1 até ultimo_indice[t] <<
+    32	            quando t@j:nota > t@i:nota <<
+    33	                aux é Aluno                 # local dentro do laço
+    34	                aux recebe t@i              # ficha copiada inteira
+    35	                t@i recebe t@j
+    36	                t@j recebe aux
+    37	            >>
+    38	        >>
+    39	    >>
+    40	>>
+    41	
+    42	# ficha por referência (só leitura) e lógico como resultado
+    43	receita aprovado usa a é Aluno, corte é Nota dá lógico <<
+    44	    devolva a:nota >= corte
+    45	>>
+    46	
+    47	# muda com tipos básicos: devolve dois resultados
+    48	receita divide usa a é inteiro, b é inteiro, muda q é inteiro, muda r é inteiro exige b ~= 0 <<
+    49	    q recebe a quociente b
+    50	    r recebe a resto b
+    51	>>
+    52	
+    53	# procedimento sem parâmetros que lê globais
+    54	receita relatorio <<
+    55	    mostre["chamadas de fatorial: ", chamadas, "  taxa: ", TAXA com 2 casas]
+    56	>>
+    57	
+    58	QTD é inteiro fixo em 4
+    59	turma é fileira 1 até QTD de Aluno
+    60	conte i em 1 até QTD <<
+    61	    turma@i:nome recebe pegue_texto[]
+    62	    turma@i:nota recebe pegue_real[]
+    63	>>
+    64	ordena[turma]
+    65	conte i em 1 até QTD <<
+    66	    quando aprovado[turma@i, 7.0] << mostre[turma@i:nome, ": ", turma@i:nota com 1 casa, " aprovado"] >>
+    67	    contrario << mostre[turma@i:nome, ": ", turma@i:nota com 1 casa, " reprovado"] >>
+    68	>>
+    69	mostre["média da turma: ", media_turma[turma] com 2 casas]
+    70	mostre["média dos 2 melhores: ", media_turma[turma@(1 até 2)] com 2 casas]    # fatia
+    71	mostre["6! = ", fatorial[6]]
+    72	q é inteiro
+    73	r é inteiro
+    74	divide[17, 5, q, r]
+    75	mostre["17 = 5 x ", q, " + ", r]
+    76	relatorio[]
+
+$ ./quipo -o /tmp/quipo_demo_sh/turma < exemplos/avancado/ok/10_turma_muda_contratos_e_fatia.qpo > /dev/null
+código: 0
+
+$ cat exemplos/avancado/ok/10_turma_muda_contratos_e_fatia.in
+Ana 7.5 Bia 9.0 Caio 4.0 Davi 8.5
+
+$ /tmp/quipo_demo_sh/turma < exemplos/avancado/ok/10_turma_muda_contratos_e_fatia.in
 Bia: 9.0 aprovado
 Davi: 8.5 aprovado
 Ana: 7.5 aprovado
@@ -227,11 +292,60 @@ média dos 2 melhores: 8.75
 6! = 720
 17 = 5 x 3 + 2
 chamadas de fatorial: 6  taxa: 0.10
+código: 0
 
-========== D4. A IR impressa pelo compilador (itens b e c.III)  [no roteiro: | less]
-$ ./quipo -o $D/mini < $D/mini.qpo
+  >> linha 13: exige e garante; 29: muda (ordena altera a fileira de quem chamou); 48: muda com inteiros
+
+  >> linha 70: fatia turma@(1 até 2) passada a um parâmetro 'fileira de Aluno' (sem cópia)
+
+$ cat -n exemplos/avancado/ok/13_textos_conforme_e_garante.qpo
+     1	# textos, lógicos, conforme em receita com tipo com faixa, garante com texto
+     2	tipo Nota é inteiro 0 até 10
+     3	receita conceito usa n é Nota dá texto garante tamanho[devolvido] = 1 <<
+     4	    conforme n <<
+     5	        sendo 9 até 10 << devolva "A" >>
+     6	        sendo 7 até 8 << devolva "B" >>
+     7	        sendo 5, 6 << devolva "C" >>
+     8	        sendo 0 até 4 << devolva "D" >>
+     9	    >>
+    10	>>
+    11	nomes é fileira 1 até 3 de texto
+    12	notas é fileira 1 até 3 de Nota
+    13	conte i em 1 até 3 <<
+    14	    nomes@i recebe pegue_texto[]
+    15	    notas@i recebe pegue_inteiro[]
+    16	>>
+    17	conte i em 1 até 3 << mostre[nomes@i, " ", conceito[notas@i], " ", nomes@i < "Bruno", " ", nomes@i = "Ana"] >>
+    18	ok é lógico vale .não. (notas@1 > 5) .ou. nomes@2 ~= "Zé"
+    19	mostre[ok, " ", tamanho["Ação"], " ", "abc" <= "abd"]
+
+$ ./quipo -o /tmp/quipo_demo_sh/conceito < exemplos/avancado/ok/13_textos_conforme_e_garante.qpo > /dev/null
+código: 0
+
+$ /tmp/quipo_demo_sh/conceito < exemplos/avancado/ok/13_textos_conforme_e_garante.in
+Ana A verdade verdade
+Zé C mentira mentira
+Carla D mentira mentira
+mentira 4 verdade
+código: 0
+
+  >> linhas 4-9: conforme sem contrario sobre o tipo Nota (0 até 10): os ramos cobrem a faixa inteira
+
+---- Enter para continuar (próximo: D4) ----
+
+ D4. LLVM IR impressa pelo compilador: faixa, curto-circuito, exige, estouro (itens b e c.III) 
+
+$ cat -n /tmp/quipo_demo_sh/mini.qpo
+     1	tipo Mes é inteiro 1 até 12
+     2	m é Mes vale pegue_inteiro[]
+     3	receita dobro usa n é inteiro dá inteiro exige n >= 0 <<
+     4	    devolva n * 2
+     5	>>
+     6	quando m > 6 .e. dobro[m] < 20 << mostre["segundo semestre"] >>
+
+$ ./quipo -o /tmp/quipo_demo_sh/mini < /tmp/quipo_demo_sh/mini.qpo | head -71
 ; ModuleID = "quipo"
-target triple = "x86_64-unknown-linux-gnu"
+target triple = "arm64-apple-darwin25.6.0"
 target datalayout = ""
 
 define i32 @"main"()
@@ -277,110 +391,204 @@ entrada:
   %"devolvido" = alloca i32
   br label %"inicio"
 inicio:
+  call void @"qp_confere_pilha"()
   store i32 %"n", i32* %"n.copia"
-  %".5" = load i32, i32* %"n.copia"
-  %".6" = icmp sge i32 %".5", 0
-  %".7" = xor i1 %".6", -1
-  br i1 %".7", label %"erro", label %"ok"
+  %".6" = load i32, i32* %"n.copia"
+  %".7" = icmp sge i32 %".6", 0
+  %".8" = xor i1 %".7", -1
+  br i1 %".8", label %"erro", label %"ok"
 erro:
   call void @"qp_erro_exige"(i32 %"linha_chamada", i8* getelementptr ([6 x i8], [6 x i8]* @".texto.1", i32 0, i32 0))
   unreachable
 ok:
-  %".11" = load i32, i32* %"n.copia"
-  %".12" = call {i32, i1} @"llvm.smul.with.overflow.i32"(i32 %".11", i32 2)
-  %".13" = extractvalue {i32, i1} %".12", 1
-  br i1 %".13", label %"erro.1", label %"ok.1"
+  %".12" = load i32, i32* %"n.copia"
+  %".13" = call {i32, i1} @"llvm.smul.with.overflow.i32"(i32 %".12", i32 2)
+  %".14" = extractvalue {i32, i1} %".13", 1
+  br i1 %".14", label %"erro.1", label %"ok.1"
 erro.1:
   call void @"qp_erro_estouro"(i32 4)
   unreachable
 ok.1:
-  %".17" = extractvalue {i32, i1} %".12", 0
-  ret i32 %".17"
+  %".18" = extractvalue {i32, i1} %".13", 0
+  ret i32 %".18"
 inalcancavel:
   call void @"qp_erro_sem_devolva"(i32 %"linha_chamada", i8* getelementptr ([6 x i8], [6 x i8]* @".texto.1", i32 0, i32 0))
   unreachable
 }
 
-@".texto.1" = private constant [6 x i8] c"dobro\00"
-declare void @"qp_erro_exige"(i32 %".1", i8* %".2") noreturn
+$ ls /tmp/quipo_demo_sh/mini*
+/tmp/quipo_demo_sh/mini
+/tmp/quipo_demo_sh/mini.ll
+/tmp/quipo_demo_sh/mini.qpo
 
-declare {i32, i1} @"llvm.smul.with.overflow.i32"(i32 %".1", i32 %".2")
-
-declare void @"qp_erro_estouro"(i32 %".1") noreturn
-
-declare void @"qp_erro_sem_devolva"(i32 %".1", i8* %".2") noreturn
-
-@".texto.2" = private constant [17 x i8] c"segundo semestre\00"
-declare void @"qp_mostra_texto"(i8* %".1")
-
-declare void @"qp_nova_linha"()
-
-declare void @"qp_fim"()
-
-$ echo 7 | $D/mini
+$ echo 7 | /tmp/quipo_demo_sh/mini
 segundo semestre
-$ echo 13 | $D/mini
+código: 0
+
+$ echo 13 | /tmp/quipo_demo_sh/mini
 Erro de execução na linha 2: valor 13 fora da faixa 1 até 12 do tipo 'Mes'
-
-========== D5. Curto-circuito do .e.
-$ grep -n "e.dir\|e.fim\|phi" $D/mini.ll
-15:  br i1 %".6", label %"e.dir", label %"e.fim"
-16:e.dir:
-20:  br label %"e.fim"
-21:e.fim:
-22:  %".12" = phi  i1 [0, %"inicio"], [%".10", %"e.dir"]
-
-========== D6. Erros na saída padrão, código 1 (item c.II)
-$ ./quipo < exemplos/iniciante/erro/01_lexico_operador_porcento.qpo > $D/saida.txt; echo "código: $?"
 código: 1
-$ cat $D/saida.txt
-Erro léxico na linha 4: '%' não existe na Quipo; use resto
 
-========== D7. Erro léxico (item d)
-$ cat exemplos/intermediario/erro/01_lexico_e_comercial.qpo
-# conta as idades de adolescentes numa lista
-quantos é inteiro
-conte i em 1 até 5 <<
-    idade é inteiro vale pegue_inteiro[]
-    quando idade >= 13 && idade <= 19 <<
-        quantos recebe quantos + 1
-    >>
->>
-mostre[quantos]
+  >> qp_confere_inteiro(..., i32 1, i32 12, ..."Mes"..., i32 2): a faixa do tipo, conferida na linha 2
+
+  >> e.dir / e.fim / phi: curto-circuito do .e. (dobro[m] só é chamada se m > 6)
+
+  >> qr_dobro(..., i32 6): a linha da chamada vai junto, para a mensagem do exige
+
+  >> llvm.smul.with.overflow: n * 2 com detecção de estouro; as funções qp_ estão em ambiente_execucao.c
+
+---- Enter para continuar (próximo: D5) ----
+
+ D5. O erro de compilação vai para a SAÍDA PADRÃO, com código 1 (item c.II) 
+
+$ ./quipo -o /tmp/quipo_demo_sh/prog < exemplos/iniciante/erro/05_sintatico_atribuicao_com_igual.qpo 2> /dev/null
+Erro sintático na linha 4: '=' só compara; a atribuição é feita com recebe (x recebe 5)
+código: 1
+
+$ ./quipo -o /tmp/quipo_demo_sh/prog < exemplos/iniciante/erro/05_sintatico_atribuicao_com_igual.qpo > /dev/null
+código: 1
+
+$ ls /tmp/quipo_demo_sh
+cascata.qpo
+conceito
+conceito.ll
+inter
+inter.ll
+mini
+mini.ll
+mini.qpo
+quadrados.qpo
+recursao.qpo
+tipos
+tipos.ll
+turma
+turma.ll
+varios.qpo
+
+  >> com 2> /dev/null a mensagem aparece; com > /dev/null ela some: foi para a saída padrão
+
+  >> código 1 e nenhum arquivo prog nem prog.ll: com erro, nada é gerado
+
+---- Enter para continuar (próximo: D6) ----
+
+ D6. Erros léxicos (item d) 
+
+$ cat -n exemplos/intermediario/erro/01_lexico_e_comercial.qpo
+     1	# conta adolescentes numa lista: o 'e' lógico foi escrito '&&' (na Quipo é .e.)
+     2	quantos é inteiro
+     3	conte i em 1 até 5 <<
+     4	    idade é inteiro vale pegue_inteiro[]
+     5	    quando idade >= 13 && idade <= 19 <<
+     6	        quantos recebe quantos + 1
+     7	    >>
+     8	>>
+     9	mostre[quantos]
+
 $ ./quipo < exemplos/intermediario/erro/01_lexico_e_comercial.qpo
 Erro léxico na linha 5: '&&' não existe na Quipo; use .e.
+código: 1
 
-========== D8. Erro sintático (item e)
-$ cat exemplos/intermediario/erro/04_sintatico_contrario_sem_quando.qpo
-# classifica um saldo
-saldo é real vale pegue_real[]
-mostre["Saldo lido"]
-contrario <<
-    mostre["negativo"]
->>
-$ ./quipo < exemplos/intermediario/erro/04_sintatico_contrario_sem_quando.qpo
-Erro sintático na linha 4: 'contrario' precisa vir logo depois do bloco de um 'quando': quando CONDIÇÃO << ... >> contrario << ... >>
+$ printf 'a é inteiro vale 5 %% 2\nquando a == 1 << mostre[a] >>\n' | ./quipo
+Erro léxico na linha 1: '%' não existe na Quipo; use resto
+Erro léxico na linha 2: '==' não existe na Quipo; use = para comparar
+código: 1
+
+$ printf 'x é real vale 1e-6\n' | ./quipo
+Erro léxico na linha 1: '1e-6' não existe; escreva o real por extenso (0.000001)
+código: 1
+
+  >> todos os erros léxicos são listados, cada um com a linha e a forma certa na Quipo
+
+---- Enter para continuar (próximo: D7) ----
+
+ D7. Erros sintáticos (item e) 
+
+$ cat -n exemplos/intermediario/erro/03_sintatico_bloco_sem_fechar.qpo
+     1	# soma de 1 até 10: o bloco do conte não foi fechado
+     2	total é inteiro
+     3	conte i em 1 até 10 <<
+     4	    total recebe total + i
+     5	mostre["Total: ", total]
+
+$ ./quipo < exemplos/intermediario/erro/03_sintatico_bloco_sem_fechar.qpo
+Erro sintático na linha 5: o programa terminou antes do esperado: o bloco aberto com '<<' na linha 3 não foi fechado com '>>'
+código: 1
+
+  >> a mensagem diz em que linha o << foi aberto
+
 $ ./quipo < exemplos/intermediario/erro/16_sintatico_if_de_outra_linguagem.qpo
 Erro sintático na linha 3: 'if' não existe; use quando c << ... >>
+código: 1
 
-========== D9. Erro semântico (item f)
-$ cat exemplos/avancado/erro/22_semantico_varios_erros.qpo
-# Erros semânticos de receitas, escopo e parâmetros
-x é real vale calcula[2]
-receita calcula usa n é inteiro dá real << devolva n / 2 >>
-receita incrementa usa n é inteiro <<
-    n recebe n + 1
->>
-receita media usa v é fileira de real dá real <<
-    total é real vale soma_de[v]
-    total é real vale 0.0
->>
-receita linha << mostre["----"] >>
-notas é fileira 1 até 3 de inteiro
-m é real vale media[notas]
-y é inteiro vale linha[]
-incrementa[1, 2]
-devolva 0
+$ printf 'x é inteiro vale 1\nx = 5\n' | ./quipo
+Erro sintático na linha 2: '=' só compara; a atribuição é feita com recebe (x recebe 5)
+código: 1
+
+  >> a análise sintática para no primeiro erro
+
+---- Enter para continuar (próximo: D8) ----
+
+ D8. Erro semântico (item f) 
+
+$ cat -n exemplos/avancado/erro/07_semantico_tipo_de_argumento.qpo
+     1	# Erro semântico: o parâmetro é inteiro e o argumento é texto
+     2	receita repete usa n é inteiro <<
+     3	    conte i em 1 até n <<
+     4	        exiba["*"]
+     5	    >>
+     6	    mostre[]
+     7	>>
+     8	
+     9	repete[3]
+    10	repete["3"]
+
+$ ./quipo < exemplos/avancado/erro/07_semantico_tipo_de_argumento.qpo
+Erro semântico na linha 10: o parâmetro 'n' de 'repete' é inteiro, mas o argumento é texto
+código: 1
+
+---- Enter para continuar (próximo: D9) ----
+
+ D9. Vários erros semânticos de uma vez, sem cascata (item f) 
+
+$ cat -n /tmp/quipo_demo_sh/varios.qpo
+     1	v é fileira 1 até 3 de real
+     2	v@4 recebe 1.0
+     3	quando 3 << mostre[1] >>
+
+$ ./quipo < /tmp/quipo_demo_sh/varios.qpo
+Erro semântico na linha 2: índice 4 fora da faixa 1 até 3 da fileira 'v'
+Erro semântico na linha 3: a condição precisa ser lógica (um número não é verdadeiro nem falso)
+código: 1
+
+$ cat -n /tmp/quipo_demo_sh/cascata.qpo
+     1	a é inteiro vale "x" + 1
+     2	b é inteiro vale a * 2
+     3	mostre[(a + 1) * b]
+
+$ ./quipo < /tmp/quipo_demo_sh/cascata.qpo
+Erro semântico na linha 1: não existe concatenação de texto; use mostre["total: ", n]
+código: 1
+
+  >> cascata: as linhas 2 e 3 usam 'a', mas só a linha 1 tem erro (o tipo interno ERRO não gera mensagem nova)
+
+$ cat -n exemplos/avancado/erro/22_semantico_varios_erros.qpo
+     1	# Erros semânticos de receitas, escopo e parâmetros
+     2	x é real vale calcula[2]
+     3	receita calcula usa n é inteiro dá real << devolva n / 2 >>
+     4	receita incrementa usa n é inteiro <<
+     5	    n recebe n + 1
+     6	>>
+     7	receita media usa v é fileira de real dá real <<
+     8	    total é real vale soma_de[v]
+     9	    total é real vale 0.0
+    10	>>
+    11	receita linha << mostre["----"] >>
+    12	notas é fileira 1 até 3 de inteiro
+    13	m é real vale media[notas]
+    14	y é inteiro vale linha[]
+    15	incrementa[1, 2]
+    16	devolva 0
+
 $ ./quipo < exemplos/avancado/erro/22_semantico_varios_erros.qpo
 Erro semântico na linha 2: 'calcula' é chamada antes de ser declarada
 Erro semântico na linha 5: 'n' é parâmetro só de leitura; declare-o com muda ou copie para uma local
@@ -390,46 +598,73 @@ Erro semântico na linha 13: 'v' de 'media' espera fileira de real, veio fileira
 Erro semântico na linha 14: 'linha' é procedimento (não tem dá) e não pode ser usado em expressão
 Erro semântico na linha 15: 'incrementa' recebe 1 argumento(s), mas foram passados 2
 Erro semântico na linha 16: devolva só pode aparecer dentro de uma receita
+código: 1
 
-========== D10. Vários erros semânticos de uma vez
-$ ./quipo < $D/varios.qpo
-Erro semântico na linha 2: índice 4 fora da faixa 1 até 3 da fileira 'v'
-Erro semântico na linha 3: a condição precisa ser lógica (um número não é verdadeiro nem falso)
-$ ./quipo < exemplos/intermediario/erro/15_semantico_varios_erros.qpo
-Erro semântico na linha 4: 'LIMITE' é constante e não pode receber atribuição
-Erro semântico na linha 5: a condição precisa ser lógica (um número não é verdadeiro nem falso)
-Erro semântico na linha 6: 'i' é a variável do conte e não pode receber atribuição; para mexer no contador use durante
-Erro semântico na linha 7: este conte nunca executa (10 até 1 com passo 1); para contar para trás use pulando -1
-Erro semântico na linha 8: basta só pode aparecer dentro de durante ou conte
-Erro semântico na linha 9: conforme não cobre todos os valores; acrescente contrario
-Erro semântico na linha 11: o valor 5 já aparece no sendo da linha 10
+---- Enter para continuar (próximo: D10) ----
 
-========== D11. Erros de execução
-$ ./quipo -o $D/fat < exemplos/avancado/ok/08_erro_execucao_exigencia.qpo > /dev/null
-$ $D/fat < exemplos/avancado/ok/08_erro_execucao_exigencia.in; echo "código: $?"
+ D10. Erros de execução: exige, faixa e pilha esgotada (item f) 
+
+$ ./quipo -o /tmp/quipo_demo_sh/raiz < exemplos/avancado/ok/08_erro_execucao_exigencia.qpo > /dev/null
+código: 0
+
+$ /tmp/quipo_demo_sh/raiz < exemplos/avancado/ok/08_erro_execucao_exigencia.in
 4
 10
 Erro de execução na linha 13: exigência de 'raiz_inteira' não atendida
 código: 1
-$ ./quipo -o $D/ind < exemplos/intermediario/ok/09_erro_execucao_indice.qpo > /dev/null
-$ $D/ind; echo "código: $?"
-Erro de execução na linha 4: índice 6 fora da faixa 1 até 5 da fileira 'v'
+
+  >> a mensagem do exige aponta a linha da CHAMADA (13)
+
+$ ./quipo -o /tmp/quipo_demo_sh/faixa < exemplos/avancado/ok/09_erro_execucao_faixa.qpo > /dev/null
+código: 0
+
+$ /tmp/quipo_demo_sh/faixa
+a = 70
+Erro de execução na linha 5: valor 120 fora da faixa 0 até 100 do tipo 'Percentual'
 código: 1
 
-========== D12. Todos os testes
+$ /tmp/quipo_demo_sh/faixa 2> /dev/null
+a = 70
+código: 1
+
+  >> o erro de execução vai para a saída de erro (com 2> /dev/null some), como manda a especificação
+
+$ cat -n /tmp/quipo_demo_sh/recursao.qpo
+     1	receita f usa n é inteiro dá inteiro <<
+     2	    devolva f[n + 1] + 1
+     3	>>
+     4	mostre["antes"]
+     5	mostre[f[1]]
+
+$ ./quipo -o /tmp/quipo_demo_sh/recursao < /tmp/quipo_demo_sh/recursao.qpo > /dev/null
+código: 0
+
+$ /tmp/quipo_demo_sh/recursao
+antes
+Erro de execução: pilha esgotada (recursão sem fim ou profunda demais)
+código: 1
+
+  >> recursão sem fim: qp_confere_pilha para o programa com a mensagem, sem falha de segmentação
+
+---- Enter para continuar (próximo: D11) ----
+
+ D11. Todos os exemplos: python3 testar.py (fechamento e ponto extra) 
+
+  >> leva cerca de 30 s; enquanto roda, explicar o que ele confere
+
 $ python3 testar.py
 OK     avancado/erro/01_lexico_e_logico_de_c.qpo   Erro léxico na linha 3: '&&' não existe na Quipo; use .e.
-OK     avancado/erro/02_sintatico_parametros_entre_parenteses.qpo   Erro sintático na linha 2: os parâmetros vêm depois de 'usa', sem parênteses: receita soma usa a é inteiro, b é inteiro dá TIPO << ... >>
+OK     avancado/erro/02_sintatico_parametros_entre_parenteses.qpo   Erro sintático na linha 2: os parâmetros vêm depois de 'usa', sem parênteses: receita soma usa NOME é TIPO, NOME é TIPO dá TIPO << ... >>
 OK     avancado/erro/03_sintatico_chamada_com_parenteses.qpo   Erro sintático na linha 6: '(' inesperado: chamadas usam colchetes, como mostre[x]
 OK     avancado/erro/04_sintatico_partes_fora_de_ordem.qpo   Erro sintático na linha 2: a ordem do cabeçalho é: receita metade usa PARÂMETROS dá TIPO exige CONDIÇÃO garante CONDIÇÃO << ... >> (cada parte é opcional, mas vem nessa ordem)
-OK     avancado/erro/05_sintatico_receita_dentro_de_bloco.qpo   Erro sintático na linha 4: 'receita' só pode ser declarada no nível do arquivo, fora de qualquer << >>
+OK     avancado/erro/05_sintatico_receita_dentro_de_bloco.qpo   Erro sintático na linha 4: 'receita' só pode ser declarada no nível do arquivo, fora de qualquer << >> (o bloco aberto com '<<' na linha 2 ainda não foi fechado)
 OK     avancado/erro/06_semantico_numero_de_argumentos.qpo   Erro semântico na linha 7: 'area' recebe 2 argumento(s), mas foram passados 3
-OK     avancado/erro/07_semantico_tipo_de_argumento.qpo   Erro semântico na linha 10: esperado inteiro, veio texto
+OK     avancado/erro/07_semantico_tipo_de_argumento.qpo   Erro semântico na linha 10: o parâmetro 'n' de 'repete' é inteiro, mas o argumento é texto
 OK     avancado/erro/08_semantico_fileira_com_faixa_diferente.qpo   Erro semântico na linha 11: 'v' de 'zera' só aceita fileira 1 até 5; para aceitar qualquer faixa declare-o como fileira de inteiro
 OK     avancado/erro/09_semantico_devolva_sem_valor.qpo   Erro semântico na linha 4: 'sinal' dá inteiro; escreva devolva com um valor
 OK     avancado/erro/10_semantico_receita_sem_devolva.qpo   Erro semântico na linha 2: a receita 'quadrado' tem dá mas nenhum devolva
 OK     avancado/erro/11_semantico_procedimento_em_expressao.qpo   Erro semântico na linha 7: 'linha' é procedimento (não tem dá) e não pode ser usado em expressão
-OK     avancado/erro/12_semantico_global_declarada_depois.qpo   Erro semântico na linha 3: 'fator' não foi declarado
+OK     avancado/erro/12_semantico_global_declarada_depois.qpo   Erro semântico na linha 3: 'fator' é usado antes de ser declarado (linha 6); uma receita só enxerga as globais declaradas antes dela
 OK     avancado/erro/13_semantico_parametro_repetido.qpo   Erro semântico na linha 2: 'a' já foi declarado na linha 2; uma local não pode repetir outra local ou parâmetro visível
 OK     avancado/erro/14_semantico_local_repete_parametro.qpo   Erro semântico na linha 3: 'n' já foi declarado na linha 2; uma local não pode repetir outra local ou parâmetro visível
 OK     avancado/erro/15_semantico_referencia_nao_variavel.qpo   Erro semântico na linha 14: o argumento de 'p' de 'move' (muda) precisa ser variável, posição, campo ou fatia
@@ -438,8 +673,12 @@ OK     avancado/erro/17_semantico_argumento_constante_fora_da_faixa.qpo   Erro s
 OK     avancado/erro/18_semantico_atribui_constante_local.qpo   Erro semântico na linha 4: 'TAXA' é constante e não pode receber atribuição
 OK     avancado/erro/19_semantico_basta_fora_de_laco_na_receita.qpo   Erro semântico na linha 3: basta só pode aparecer dentro de durante ou conte
 OK     avancado/erro/20_semantico_campo_no_lugar_da_ficha.qpo   Erro semântico na linha 13: 'p' de 'move' espera a ficha 'Ponto', veio real
-OK     avancado/erro/21_sintatico_parametros_sem_usa.qpo   Erro sintático na linha 2: os parâmetros vêm depois de 'usa', sem parênteses: receita quadrado usa a é inteiro, b é inteiro dá TIPO << ... >>
+OK     avancado/erro/21_sintatico_parametros_sem_usa.qpo   Erro sintático na linha 2: os parâmetros vêm depois de 'usa', sem parênteses: receita quadrado usa NOME é TIPO, NOME é TIPO dá TIPO << ... >>
 OK     avancado/erro/22_semantico_varios_erros.qpo   Erro semântico na linha 2: 'calcula' é chamada antes de ser declarada
+OK     avancado/erro/23_lexico_atribuicao_de_pascal.qpo   Erro léxico na linha 5: ':=' não existe na Quipo; a atribuição é feita com recebe
+OK     avancado/erro/24_lexico_faixa_com_ponto_ponto.qpo   Erro léxico na linha 2: '..' não existe na Quipo; faixas usam até (1 até 10)
+OK     avancado/erro/25_lexico_escape_invalido.qpo   Erro léxico na linha 3: escape inválido '\s' no texto (escapes aceitos: \n \t \" \\)
+OK     avancado/erro/26_semantico_constante_tipo_errado.qpo   Erro semântico na linha 2: a constante 'PI' é real, mas o valor é texto
 OK     avancado/ok/01_parametros_por_valor.qpo
 OK     avancado/ok/02_tipo_com_faixa.qpo
 OK     avancado/ok/03_fileira_e_ficha_por_referencia.qpo
@@ -447,13 +686,14 @@ OK     avancado/ok/04_fileira_de_fichas.qpo
 OK     avancado/ok/05_recursao.qpo
 OK     avancado/ok/06_globais_e_locais.qpo
 OK     avancado/ok/07_estatisticas.qpo
-OK     avancado/ok/08_erro_execucao_exigencia.qpo
-OK     avancado/ok/09_erro_execucao_faixa.qpo
+OK     avancado/ok/08_erro_execucao_exigencia.qpo   erro de execução, código 1
+OK     avancado/ok/09_erro_execucao_faixa.qpo   erro de execução, código 1
 OK     avancado/ok/10_turma_muda_contratos_e_fatia.qpo
 OK     avancado/ok/11_recursao_com_fatias.qpo
 OK     avancado/ok/12_matriz_em_fileira.qpo
 OK     avancado/ok/13_textos_conforme_e_garante.qpo
 OK     avancado/ok/14_fichas_com_muda.qpo
+OK     avancado/ok/15_derivados_locais.qpo
 OK     especificacao/ok/ex01.qpo
 OK     especificacao/ok/ex02.qpo
 OK     especificacao/ok/ex03.qpo
@@ -478,7 +718,7 @@ OK     especificacao/ok/ex21.qpo
 OK     especificacao/ok/ex22.qpo
 OK     especificacao/ok/ex23.qpo
 OK     iniciante/erro/01_lexico_operador_porcento.qpo   Erro léxico na linha 4: '%' não existe na Quipo; use resto
-OK     iniciante/erro/02_lexico_texto_sem_fechar.qpo   Erro léxico na linha 2: texto com escape inválido ou sem aspas de fechamento
+OK     iniciante/erro/02_lexico_texto_sem_fechar.qpo   Erro léxico na linha 2: texto sem aspas de fechamento (o texto fica numa linha só, entre aspas)
 OK     iniciante/erro/03_semantico_inteiro_grande.qpo   Erro semântico na linha 2: o literal 3000000000 não cabe em 32 bits
 OK     iniciante/erro/04_lexico_igual_duplo.qpo   Erro léxico na linha 3: '==' não existe na Quipo; use = para comparar
 OK     iniciante/erro/05_sintatico_atribuicao_com_igual.qpo   Erro sintático na linha 4: '=' só compara; a atribuição é feita com recebe (x recebe 5)
@@ -496,6 +736,11 @@ OK     iniciante/erro/16_semantico_logico_com_numero.qpo   Erro semântico na li
 OK     iniciante/erro/17_semantico_casas_em_texto.qpo   Erro semântico na linha 4: com N casas só se aplica a valor numérico
 OK     iniciante/erro/18_semantico_nome_de_nativa.qpo   Erro semântico na linha 2: 'tamanho' é nome de função nativa e não pode ser declarado
 OK     iniciante/erro/19_semantico_varios_erros.qpo   Erro semântico na linha 3: um real não vira inteiro sozinho; use inteiro_de[...] ou arredonde[...]
+OK     iniciante/erro/20_semantico_leitura_em_tipo_errado.qpo   Erro semântico na linha 2: 'nome' é texto, mas o valor é inteiro
+OK     iniciante/erro/21_semantico_comparacao_texto_com_numero.qpo   Erro semântico na linha 3: não se ordena texto com inteiro
+OK     iniciante/erro/22_semantico_nao_com_numero.qpo   Erro semântico na linha 3: .não. nega um valor lógico, não inteiro
+OK     iniciante/erro/23_semantico_campo_inexistente_na_ficha.qpo   Erro semântico na linha 8: a ficha 'Aluno' não tem o campo 'idade'
+OK     iniciante/erro/24_lexico_ponto_e_virgula.qpo   Erro léxico na linha 3: ';' não existe na Quipo; escreva uma sentença por linha
 OK     iniciante/ok/01_tipos_basicos.qpo
 OK     iniciante/ok/02_operadores_aritmeticos.qpo
 OK     iniciante/ok/03_relacionais_e_logicos.qpo
@@ -504,8 +749,9 @@ OK     iniciante/ok/05_ficha_e_tipo_com_faixa.qpo
 OK     iniciante/ok/06_entrada_e_utilidades.qpo
 OK     iniciante/ok/07_leitura_ate_acabar.qpo
 OK     iniciante/ok/08_todos_os_tipos_e_operadores.qpo
-OK     iniciante/ok/09_erro_execucao_faixa_na_leitura.qpo
+OK     iniciante/ok/09_erro_execucao_faixa_na_leitura.qpo   erro de execução, código 1
 OK     iniciante/ok/10_formatacao_e_conversoes.qpo
+OK     iniciante/ok/11_erro_execucao_divisao.qpo   erro de execução, código 1
 OK     intermediario/erro/01_lexico_e_comercial.qpo   Erro léxico na linha 5: '&&' não existe na Quipo; use .e.
 OK     intermediario/erro/02_lexico_resto_com_porcento.qpo   Erro léxico na linha 5: '%' não existe na Quipo; use resto
 OK     intermediario/erro/03_sintatico_bloco_sem_fechar.qpo   Erro sintático na linha 5: o programa terminou antes do esperado: o bloco aberto com '<<' na linha 3 não foi fechado com '>>'
@@ -522,6 +768,8 @@ OK     intermediario/erro/13_semantico_variavel_do_conte_fora_do_laco.qpo   Erro
 OK     intermediario/erro/14_sintatico_conte_com_de.qpo   Erro sintático na linha 2: o 'conte' se escreve: conte i em INÍCIO até FIM << ... >>
 OK     intermediario/erro/15_semantico_varios_erros.qpo   Erro semântico na linha 4: 'LIMITE' é constante e não pode receber atribuição
 OK     intermediario/erro/16_sintatico_if_de_outra_linguagem.qpo   Erro sintático na linha 3: 'if' não existe; use quando c << ... >>
+OK     intermediario/erro/17_lexico_diferente_de_c.qpo   Erro léxico na linha 4: '!=' não existe na Quipo; use ~= para diferente
+OK     intermediario/erro/18_lexico_ou_de_c.qpo   Erro léxico na linha 3: '||' não existe na Quipo; use .ou.
 OK     intermediario/ok/01_atribuicoes_estoque.qpo
 OK     intermediario/ok/02_situacao_alunos.qpo
 OK     intermediario/ok/03_busca_e_poupanca.qpo
@@ -530,14 +778,128 @@ OK     intermediario/ok/05_vendas_com_basta.qpo
 OK     intermediario/ok/06_caixa_ate_o_fim.qpo
 OK     intermediario/ok/07_ranking_e_histograma.qpo
 OK     intermediario/ok/08_leitura_conforme_e_basta.qpo
-OK     intermediario/ok/09_erro_execucao_indice.qpo
+OK     intermediario/ok/09_erro_execucao_indice.qpo   erro de execução, código 1
 OK     intermediario/ok/10_ordenacao_e_busca_binaria.qpo
+OK     intermediario/ok/11_erro_execucao_indice.qpo   erro de execução, código 1
 
-Total: 114 exemplos, 0 falha(s).
+Total: 128 exemplos, 0 falha(s).
 
-========== D13. Programa pronto
-$ ./quipo -o $D/quadrados < $D/quadrados.qpo > /dev/null; echo "código: $?"
+Fim da demonstração.
+
+===================================================================== ./demo.sh 12
+
+ D12. Extra: programa pedido na hora (quadrados de 1 a 10) 
+
+$ cat -n /tmp/quipo_demo_sh/quadrados.qpo
+     1	v é fileira 1 até 10 de inteiro
+     2	conte i em 1 até 10 <<
+     3	    v@i recebe i * i
+     4	>>
+     5	conte i em 1 até 10 <<
+     6	    exiba[v@i, " "]
+     7	>>
+     8	mostre[]
+     9	mostre["Soma: ", soma_de[v], "  Média: ", media_de[v]]
+
+$ ./quipo -o /tmp/quipo_demo_sh/quadrados < /tmp/quipo_demo_sh/quadrados.qpo > /dev/null
 código: 0
-$ $D/quadrados
+
+$ /tmp/quipo_demo_sh/quadrados
 1 4 9 16 25 36 49 64 81 100 
 Soma: 385  Média: 38.50
+código: 0
+
+Fim da demonstração.
+
+===================================================================== IR completa do mini.qpo (passo 4)
+$ ./quipo -o /tmp/quipo_demo_ir/mini < /tmp/quipo_demo_ir/mini.qpo
+; ModuleID = "quipo"
+target triple = "arm64-apple-darwin25.6.0"
+target datalayout = ""
+
+define i32 @"main"()
+{
+entrada:
+  br label %"inicio"
+inicio:
+  %".2" = call i32 @"qp_pegue_inteiro"(i32 2)
+  %".3" = call i32 @"qp_confere_inteiro"(i32 %".2", i32 1, i32 12, i8* getelementptr ([4 x i8], [4 x i8]* @".texto", i32 0, i32 0), i32 2)
+  store i32 %".3", i32* @"qg_m"
+  %".5" = load i32, i32* @"qg_m"
+  %".6" = icmp sgt i32 %".5", 6
+  br i1 %".6", label %"e.dir", label %"e.fim"
+e.dir:
+  %".8" = load i32, i32* @"qg_m"
+  %".9" = call i32 @"qr_dobro"(i32 %".8", i32 6)
+  %".10" = icmp slt i32 %".9", 20
+  br label %"e.fim"
+e.fim:
+  %".12" = phi  i1 [0, %"inicio"], [%".10", %"e.dir"]
+  br i1 %".12", label %"quando", label %"contrario"
+quando:
+  call void @"qp_mostra_texto"(i8* getelementptr ([17 x i8], [17 x i8]* @".texto.2", i32 0, i32 0))
+  call void @"qp_nova_linha"()
+  br label %"fim.quando"
+contrario:
+  br label %"fim.quando"
+fim.quando:
+  call void @"qp_fim"()
+  ret i32 0
+}
+
+@"qg_m" = global i32 0
+declare i32 @"qp_pegue_inteiro"(i32 %".1")
+
+@".texto" = private constant [4 x i8] c"Mes\00"
+declare i32 @"qp_confere_inteiro"(i32 %".1", i32 %".2", i32 %".3", i8* %".4", i32 %".5")
+
+define i32 @"qr_dobro"(i32 %"n", i32 %"linha_chamada")
+{
+entrada:
+  %"n.copia" = alloca i32
+  %"devolvido" = alloca i32
+  br label %"inicio"
+inicio:
+  call void @"qp_confere_pilha"()
+  store i32 %"n", i32* %"n.copia"
+  %".6" = load i32, i32* %"n.copia"
+  %".7" = icmp sge i32 %".6", 0
+  %".8" = xor i1 %".7", -1
+  br i1 %".8", label %"erro", label %"ok"
+erro:
+  call void @"qp_erro_exige"(i32 %"linha_chamada", i8* getelementptr ([6 x i8], [6 x i8]* @".texto.1", i32 0, i32 0))
+  unreachable
+ok:
+  %".12" = load i32, i32* %"n.copia"
+  %".13" = call {i32, i1} @"llvm.smul.with.overflow.i32"(i32 %".12", i32 2)
+  %".14" = extractvalue {i32, i1} %".13", 1
+  br i1 %".14", label %"erro.1", label %"ok.1"
+erro.1:
+  call void @"qp_erro_estouro"(i32 4)
+  unreachable
+ok.1:
+  %".18" = extractvalue {i32, i1} %".13", 0
+  ret i32 %".18"
+inalcancavel:
+  call void @"qp_erro_sem_devolva"(i32 %"linha_chamada", i8* getelementptr ([6 x i8], [6 x i8]* @".texto.1", i32 0, i32 0))
+  unreachable
+}
+
+declare void @"qp_confere_pilha"()
+
+@".texto.1" = private constant [6 x i8] c"dobro\00"
+declare void @"qp_erro_exige"(i32 %".1", i8* %".2") noreturn
+
+declare {i32, i1} @"llvm.smul.with.overflow.i32"(i32 %".1", i32 %".2")
+
+declare void @"qp_erro_estouro"(i32 %".1") noreturn
+
+declare void @"qp_erro_sem_devolva"(i32 %".1", i8* %".2") noreturn
+
+@".texto.2" = private constant [17 x i8] c"segundo semestre\00"
+declare void @"qp_mostra_texto"(i8* %".1")
+
+declare void @"qp_nova_linha"()
+
+declare void @"qp_fim"()
+

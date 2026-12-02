@@ -10,11 +10,13 @@
  */
 #include <limits.h>
 #include <math.h>
+#include <pthread.h>
 #include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 #include <unistd.h>
 
 /* ------------------------------------------------------------ erros */
@@ -335,7 +337,8 @@ char *qp_pegue_texto(int linha) {
 
 /* ------------------------------------------------------------ memória */
 
-/* espaço de uma variável local grande (fileira), que não cabe na pilha */
+/* espaço de uma variável local grande (fileira), que não cabe na pilha;
+ * a receita o libera com free antes de cada ret */
 void *qp_aloca(int64_t bytes) {
     void *p = malloc((size_t)bytes);
     if (!p) qp_erro(0, "memória esgotada");
@@ -344,20 +347,62 @@ void *qp_aloca(int64_t bytes) {
 
 /* ------------------------------------------------------------ pilha esgotada */
 
-/* Recursão sem fim estoura a pilha (SIGSEGV). Em vez de "falha de segmentação",
- * o programa para com uma mensagem, como o Storage_Error do Ada. O tratador roda
- * numa pilha própria (sigaltstack), porque a pilha normal acabou. */
-static char pilha_reserva[65536];
+/* Recursão sem fim esgota a pilha. Em vez de "falha de segmentação", o programa
+ * para com uma mensagem, como o Storage_Error do Ada.
+ *
+ * 1. Toda receita, ao começar, chama qp_confere_pilha (a chamada está na IR).
+ *    Quando falta menos de FOLGA_PILHA para o fim da pilha, o programa para pelo
+ *    caminho normal: esvazia a saída padrão, escreve a mensagem e sai com 1.
+ * 2. Reserva: se mesmo assim a pilha estourar (SIGSEGV/SIGBUS dentro da pilha),
+ *    um tratador de sinal escreve a mesma mensagem. Dentro de um tratador só se
+ *    usam funções seguras para sinais (write e _exit; nada de printf ou fflush). */
+#define MSG_PILHA "Erro de execução: pilha esgotada (recursão sem fim ou profunda demais)\n"
+#define FOLGA_PILHA (1024 * 1024)
 
-static void pilha_esgotada(int sinal) {
-    (void)sinal;
-    static const char msg[] = "Erro de execução: pilha esgotada (recursão sem fim ou profunda demais)\n";
-    fflush(stdout);
-    if (write(2, msg, sizeof msg - 1) < 0) {}
-    _exit(1);
+static char *topo_pilha, *fundo_pilha;     /* a pilha cresce do topo para o fundo */
+static char *limite_pilha;                 /* fundo + folga; NULL = não conferir */
+
+void qp_confere_pilha(void) {
+    char aqui;
+    if (limite_pilha && &aqui < limite_pilha) {
+        fflush(stdout);
+        fputs(MSG_PILHA, stderr);
+        exit(1);
+    }
+}
+
+static char pilha_reserva[65536];          /* pilha própria do tratador (sigaltstack) */
+
+static void pilha_esgotada(int sinal, siginfo_t *info, void *contexto) {
+    (void)contexto;
+    char *onde = (char *)info->si_addr;
+    if (fundo_pilha && onde >= fundo_pilha - FOLGA_PILHA && onde < topo_pilha) {
+        if (write(2, MSG_PILHA, sizeof MSG_PILHA - 1) < 0) {}
+        _exit(1);
+    }
+    signal(sinal, SIG_DFL);                /* outra falha: o sistema a trata como sempre */
+}
+
+/* onde a pilha do programa começa e qual o seu tamanho */
+static void mede_pilha(void) {
+    size_t tamanho;
+#ifdef __APPLE__
+    topo_pilha = (char *)pthread_get_stackaddr_np(pthread_self());
+    tamanho = pthread_get_stacksize_np(pthread_self());     /* 256 MB: -stack_size no clang */
+#else
+    char aqui;
+    struct rlimit r;
+    topo_pilha = &aqui;                    /* perto do topo (acima ficam só argv e ambiente) */
+    tamanho = (getrlimit(RLIMIT_STACK, &r) == 0 && r.rlim_cur != RLIM_INFINITY) ? r.rlim_cur : 0;
+#endif
+    if (tamanho > 2 * FOLGA_PILHA) {
+        fundo_pilha = topo_pilha - tamanho;
+        limite_pilha = fundo_pilha + FOLGA_PILHA;
+    }
 }
 
 __attribute__((constructor)) static void qp_inicia(void) {
+    mede_pilha();
     stack_t ss;
     ss.ss_sp = pilha_reserva;
     ss.ss_size = sizeof pilha_reserva;
@@ -365,8 +410,8 @@ __attribute__((constructor)) static void qp_inicia(void) {
     if (sigaltstack(&ss, NULL) == 0) {
         struct sigaction sa;
         memset(&sa, 0, sizeof sa);
-        sa.sa_handler = pilha_esgotada;
-        sa.sa_flags = SA_ONSTACK;
+        sa.sa_sigaction = pilha_esgotada;
+        sa.sa_flags = SA_ONSTACK | SA_SIGINFO;
         sigemptyset(&sa.sa_mask);
         sigaction(SIGSEGV, &sa, NULL);
         sigaction(SIGBUS, &sa, NULL);      /* no macOS, o estouro de pilha pode vir como SIGBUS */

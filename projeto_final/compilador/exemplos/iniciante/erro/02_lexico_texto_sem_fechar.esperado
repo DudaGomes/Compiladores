@@ -1,1 +1,1 @@
-Erro léxico na linha 2: texto com escape inválido ou sem aspas de fechamento
+Erro léxico na linha 2: texto sem aspas de fechamento (o texto fica numa linha só, entre aspas)

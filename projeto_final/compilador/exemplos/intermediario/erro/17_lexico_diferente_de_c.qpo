@@ -1,0 +1,8 @@
+# soma os números lidos até aparecer um 0: o 'diferente' foi escrito '!=' (na Quipo é '~=')
+soma é inteiro
+n é inteiro vale pegue_inteiro[]
+durante n != 0 <<
+    soma recebe soma + n
+    n recebe pegue_inteiro[]
+>>
+mostre["Soma: ", soma]

@@ -1,4 +1,4 @@
-# repete um número de vezes calculado por uma divisão (que sempre dá real)
+# divide em grupos: o fim do conte é total / grupos, que é real (a '/' sempre dá real), e o conte só aceita inteiros
 total é inteiro vale 20
 grupos é inteiro vale 4
 conte g em 1 até total / grupos <<

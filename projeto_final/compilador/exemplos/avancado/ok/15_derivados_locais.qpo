@@ -1,0 +1,45 @@
+# Tipos derivados em escopo local: fileira, ficha e tipo com faixa declarados
+# dentro de receitas. Cada chamada recebe uma cópia nova, com os valores iniciais.
+tipo Nota é real 0.0 até 10.0
+
+ficha Ponto <<
+    x é real
+    y é real
+>>
+
+receita maior_de_tres usa a é inteiro, b é inteiro, c é inteiro dá inteiro <<
+    v é fileira 1 até 3 de inteiro          # fileira local
+    v@1 recebe a
+    v@2 recebe b
+    v@3 recebe c
+    devolva maior_de[v]
+>>
+
+receita distancia_origem usa x é real, y é real dá real <<
+    p é Ponto                                # ficha local
+    p:x recebe x
+    p:y recebe y
+    devolva raiz[p:x ^ 2 + p:y ^ 2]
+>>
+
+receita media_limitada usa a é real, b é real dá Nota <<
+    m é Nota                                 # tipo com faixa local: começa em 0.0
+    m recebe (a + b) / 2
+    devolva m
+>>
+
+receita conta_chamadas dá inteiro <<
+    marcas é fileira 1 até 2 de inteiro     # recriada a cada chamada: começa zerada
+    marcas@1 recebe marcas@1 + 1
+    devolva soma_de[marcas]
+>>
+
+mostre["maior: ", maior_de_tres[4, 9, 2]]
+mostre["distância: ", distancia_origem[3.0, 4.0]]
+mostre["média: ", media_limitada[7.0, 8.5]]
+mostre["chamadas: ", conta_chamadas[], " ", conta_chamadas[]]
+quando verdade <<
+    lista é fileira 0 até 1 de texto         # fileira local de um bloco do nível do arquivo
+    lista@0 recebe "ok"
+    mostre[lista@0]
+>>

@@ -56,10 +56,44 @@ SUGESTAO_PALAVRA = {
     "var": "'var' não existe; declare com nome é TIPO",
 }
 
+# Palavras de outras linguagens que são só operadores lógicos: a dica vale mesmo
+# quando o programa usa a palavra como nome (e, ou e nao são nomes livres).
+LOGICOS_POR_EXTENSO = {"e", "ou", "nao", "and", "or", "not"}
+
 COMPARACOES = {L.MENOR, L.MENOR_IG, L.MAIOR, L.MAIOR_IG, L.IGUAL, L.DIFERENTE}
 
 # Tokens com que uma expressão (ou uma sentença simples) pode terminar.
 FIM_DE_EXPRESSAO = {L.INT_LIT, L.REAL_LIT, L.TEXTO_LIT, L.VERDADE, L.MENTIRA, L.ID, L.FPAR, L.FCOL}
+
+# Tokens com que uma expressão pode começar.
+COMECO_DE_EXPRESSAO = {L.INT_LIT, L.REAL_LIT, L.TEXTO_LIT, L.VERDADE, L.MENTIRA, L.DEVOLVIDO,
+                       L.ID, L.APAR, L.MENOS, L.OP_NAO}
+
+TIPOS_BASICOS = {L.INTEIRO, L.REAL, L.TEXTO_KW, L.LOGICO}
+LITERAIS = {L.INT_LIT, L.REAL_LIT, L.TEXTO_LIT, L.VERDADE, L.MENTIRA}
+ARITMETICOS = {L.MAIS, L.MENOS, L.VEZES, L.BARRA, L.POTENCIA}
+
+# Operadores de dois símbolos de outras linguagens, escritos colados, e a forma da Quipo.
+# ('<>' já é erro léxico; '/=' '=>' '=<' chegam aqui como dois tokens válidos.)
+PARES = {"/=": "use ~= para diferente", "=>": "use >=", "=<": "use <="}
+
+# Tokens que continuam um cabeçalho ou uma condição: se vierem no começo da linha
+# seguinte, o cabeçalho foi quebrado em duas linhas.
+CONTINUACAO = {L.USA, L.DA, L.EXIGE, L.GARANTE, L.PULANDO, L.ATE, L.EM, L.VIRGULA,
+               L.OP_E, L.OP_OU} | COMPARACOES | (ARITMETICOS - {L.MENOS})
+
+FORMA_TIPO = "o tipo com faixa se escreve: tipo NOME é inteiro A até B (ou real A até B)"
+
+# Cabeçalhos que abrem um bloco << >> (a forma de cada um, para as dicas).
+CABECALHOS = {
+    L.QUANDO: "quando CONDIÇÃO << ... >>",
+    L.DURANTE: "durante CONDIÇÃO << ... >>",
+    L.CONTE: "conte i em INÍCIO até FIM << ... >>",
+    L.RECEITA: "receita NOME usa PARÂMETROS dá TIPO << ... >>",
+    L.CONFORME: "conforme EXPRESSÃO << sendo ... << ... >> >>",
+    L.SENDO: "sendo VALORES << ... >>",
+    L.FICHA: "ficha NOME << campos >>",
+}
 
 
 class _Parada(Exception):
@@ -116,18 +150,23 @@ def explica(parser, tok):
     anterior = fluxo.get(tok.tokenIndex - 1) if tok.tokenIndex > 0 else None
     seguinte = fluxo.get(tok.tokenIndex + 1) if tok.tokenIndex + 1 < len(fluxo.tokens) else None
     texto = tok.text
+    linha = sentenca_ate(fluxo, tok)      # tokens da sentença antes de 'tok'
 
     # declarações que só existem no nível do arquivo
-    if tok.type in (L.RECEITA, L.FICHA, L.TIPO) and dentro_de_bloco(fluxo, tok):
-        return f"'{texto}' só pode ser declarada no nível do arquivo, fora de qualquer << >>"
+    aberto = bloco_aberto(fluxo, tok)
+    if tok.type in (L.RECEITA, L.FICHA, L.TIPO) and aberto is not None:
+        return (f"'{texto}' só pode ser declarada no nível do arquivo, fora de qualquer << >> "
+                f"(o bloco aberto com '<<' na linha {aberto} ainda não foi fechado)")
     # palavra reservada usada como nome
     if tok.type == L.EH and eh(anterior, L.USA):
         return "falta o nome do parâmetro depois de 'usa' (escreva usa nome é TIPO)"
+    # quando x é 5
+    if tok.type == L.EH and eh(anterior, L.ID) and linha and linha[0].type in (L.QUANDO, L.DURANTE, L.BASTA):
+        return f"'é' declara, não compara; para comparar use =: {anterior.text} = ..."
     if tok.type == L.EH and palavra_reservada(anterior):
         return f"'{anterior.text}' é palavra reservada e não pode ser usada como nome"
     if palavra_reservada(tok) and eh(seguinte, L.EH):
         return f"'{texto}' é palavra reservada e não pode ser usada como nome"
-    linha = sentenca_ate(fluxo, tok)
     # contrario solto: não segue o bloco de um quando
     if tok.type == L.CONTRARIO and (anterior is None or anterior.type in (L.NL, L.ABRE, L.FECHA)
                                     or anterior.type in FIM_DE_EXPRESSAO):
@@ -146,7 +185,7 @@ def explica(parser, tok):
                 return (f"receita sem parâmetros não leva parênteses: escreva "
                         f"receita {nome} << ... >> ou receita {nome} dá TIPO << ... >>")
             return (f"os parâmetros vêm depois de 'usa', sem parênteses: "
-                    f"receita {nome} usa a é inteiro, b é inteiro dá TIPO << ... >>")
+                    f"receita {nome} usa NOME é TIPO, NOME é TIPO dá TIPO << ... >>")
         partes = {t.type for t in linha}
         if tok.type == L.USA and L.USA in partes and not partes & {L.DA, L.EXIGE, L.GARANTE}:
             return "os parâmetros vêm num só 'usa', separados por vírgula: usa a é inteiro, b é inteiro"
@@ -155,13 +194,31 @@ def explica(parser, tok):
         if tok.type in depois and partes & depois[tok.type]:
             return (f"a ordem do cabeçalho é: receita {nome} usa PARÂMETROS dá TIPO exige CONDIÇÃO "
                     f"garante CONDIÇÃO << ... >> (cada parte é opcional, mas vem nessa ordem)")
+    # /= => =< (dois símbolos colados de outras linguagens)
+    if colado(anterior, tok) and anterior.text + texto in PARES:
+        par = anterior.text + texto
+        return f"'{par}' não existe na Quipo; {PARES[par]}"
+    # x é inteiro = 5
+    if tok.type == L.IGUAL and declaracao_sem_valor(linha):
+        valor = seguinte.text if seguinte is not None and seguinte.type in LITERAIS | {L.ID} else "..."
+        return f"o valor inicial usa vale, não '=': escreva {texto_de(linha)} vale {valor}"
     # x = 5
     if tok.type == L.IGUAL and anterior is not None and anterior.type in (L.ID, L.FCOL, L.INT_LIT) \
             and inicio_da_linha_ate(fluxo, anterior):
         return "'=' só compara; a atribuição é feita com recebe (x recebe 5)"
+    # quando x > 0 (NL) mostre[x] : o bloco não foi aberto
+    cab = cabecalho_sem_bloco(parser, fluxo, tok, anterior)
+    if cab is not None and tok.type in CONTINUACAO:
+        return (f"o cabeçalho fica numa linha só (não há continuação de linha): "
+                f"junte o '{texto}' à linha {cab.line}")
+    if cab is not None:
+        forma = CABECALHOS.get(cab.type, "contrario << ... >>")
+        return (f"falta o '<<' que abre o bloco ({forma}); o cabeçalho está na linha "
+                f"{cab.line}, e o '<<' pode ficar nela ou na linha seguinte")
     # palavras de outras linguagens (if, else, while, return, print...) e e/ou/não soltos
     for t in (tok, anterior):
-        if eh(t, L.ID) and normaliza(t.text) in SUGESTAO_PALAVRA:
+        if eh(t, L.ID) and normaliza(t.text) in SUGESTAO_PALAVRA \
+                and (normaliza(t.text) in LOGICOS_POR_EXTENSO or not declarado_antes(fluxo, t)):
             return SUGESTAO_PALAVRA[normaliza(t.text)]
     # a < b < c
     if tok.type in COMPARACOES and comparacao_anterior(fluxo, tok):
@@ -173,6 +230,12 @@ def explica(parser, tok):
     if tok.type == L.RECEBE and eh(anterior, L.FCOL):
         return (f"não se atribui a uma chamada; posição de fileira usa @: "
                 f"{nome_antes_do_colchete(fluxo, anterior)}@1 recebe ...")
+    # quando x > 0:  (o ':' do Python)
+    if tok.type == L.NL and eh(anterior, L.DOIS_PONTOS) and linha and linha[0].type in CABECALHOS:
+        return f"o ':' não abre bloco na Quipo; use << e >>: {CABECALHOS[linha[0].type]}"
+    # tipo Nota é real (sem a faixa)
+    if tok.type == L.NL and linha and linha[0].type == L.TIPO:
+        return FORMA_TIPO
     if tok.type == L.NL:
         return "a linha terminou antes do esperado (não há continuação de linha)"
     # f(x)
@@ -183,9 +246,99 @@ def explica(parser, tok):
         return f"'[' inesperado: posição de fileira usa @ ({anterior.text}@1), chamada usa nome[...]"
     if tok.type == L.IGUAL:
         return "'=' só compara; a atribuição é feita com recebe (x recebe 5)"
-    if palavra_reservada(tok) and espera_nome(parser):
+    dica = dica_de_tipo(fluxo, tok, anterior, seguinte, linha) or dica_de_escrita(tok, anterior, seguinte, linha)
+    if dica:
+        return dica
+    # só quando o erro é mesmo nesta palavra (e não numa decisão que o parser tomou antes dela)
+    if palavra_reservada(tok) and parser.getCurrentToken() is tok and espera(parser, L.ID):
         return f"'{texto}' é palavra reservada e não pode ser usada como nome"
     return f"'{texto}' inesperado"
+
+
+def dica_de_tipo(fluxo, tok, anterior, seguinte, linha):
+    """Erros na escrita de uma declaração: fileira, tipo com faixa, 'é' e 'vale'."""
+    tipos = [t.type for t in linha]
+    if tok.type == L.FILEIRA and eh(anterior, L.DE):
+        return "não há fileira de fileira: o elemento é tipo básico, tipo com faixa ou ficha"
+    if tok.type == L.FILEIRA and eh(anterior, L.DA):
+        return "uma receita devolve tipo básico ou com faixa (não se devolve fileira nem ficha)"
+    # tipo Nota é real de 0 até 10 (forma antiga, com 'de')
+    if tok.type == L.DE and tipos[:1] == [L.TIPO]:
+        return (f"o tipo com faixa não leva 'de': escreva {texto_de(linha)} {resto_da_linha(fluxo, tok)} "
+                f"(o 'de' só aparece em fileira)")
+    if tipos[:1] == [L.TIPO]:
+        return FORMA_TIPO
+    # receita dá inteiro (sem o nome)
+    if eh(anterior, L.RECEITA) and tok.type != L.ID:
+        return "falta o nome da receita: receita NOME usa PARÂMETROS dá TIPO << ... >>"
+    # x é vale 3 (sem o tipo)
+    if eh(anterior, L.EH) and tok.type in (L.VALE, L.FIXO):
+        nome = linha[0].text if linha and linha[0].type == L.ID else "x"
+        return f"falta o tipo depois do 'é': escreva {nome} é TIPO {tok.text} ..."
+    if tok.type == L.DE and L.FILEIRA in tipos and L.ATE not in tipos[tipos.index(L.FILEIRA):] \
+            and not eh(anterior, L.FILEIRA):       # fileira 10 de real
+        return "a fileira se escreve: fileira INÍCIO até FIM de TIPO (por exemplo, fileira 1 até 10 de real)"
+    if eh(anterior, L.FILEIRA):
+        if tok.type == L.DE:               # x é fileira de real (sem faixa) fora de parâmetro
+            return ("fileira sem faixa (fileira de TIPO) só existe em parâmetro de receita; "
+                    "aqui escreva fileira INÍCIO até FIM de TIPO")
+        if tok.type not in COMECO_DE_EXPRESSAO:
+            return "a fileira se escreve: fileira INÍCIO até FIM de TIPO"
+    # x é fileira 1 até 10 real
+    if (tok.type in TIPOS_BASICOS or tok.type == L.ID) and L.FILEIRA in tipos and L.ATE in tipos \
+            and L.DE not in tipos[tipos.index(L.FILEIRA):] and anterior.type in FIM_DE_EXPRESSAO:
+        return f"falta o 'de' antes do tipo do elemento: fileira INÍCIO até FIM de {tok.text}"
+    if eh(anterior, L.ID) and inicio_da_linha(fluxo, anterior):
+        nome = anterior.text
+        if tok.type == L.VALE:             # x vale 3
+            return (f"'vale' só aparece na declaração ({nome} é TIPO vale ...); "
+                    f"para mudar o valor use {nome} recebe ...")
+        if tok.type in TIPOS_BASICOS | {L.FILEIRA}:
+            sem_eh = sem_eh_colado(nome)
+            if sem_eh:                     # xé inteiro
+                return f"falta espaço antes do 'é': escreva {sem_eh} é {tok.text} ..."
+            return f"falta o 'é': escreva {nome} é {tok.text} ..."
+    # x é inteiro 3
+    valor = valor_literal(tok, seguinte)
+    if valor is not None and declaracao_sem_valor(linha):
+        return f"para dar valor inicial use vale: escreva {texto_de(linha)} vale {valor}"
+    return None
+
+
+def dica_de_escrita(tok, anterior, seguinte, linha):
+    """Índices, números e blocos escritos como em outras linguagens."""
+    tipos = [t.type for t in linha]
+    # v@i+1 recebe 2 (no começo da sentença; numa expressão, v@i + 1 é válido e vale (v@i) + 1)
+    if tok.type in ARITMETICOS and len(linha) >= 3 and tipos[1] == L.ARROBA and L.RECEBE not in tipos \
+            and tipos[-2:] in ([L.ARROBA, L.ID], [L.ARROBA, L.INT_LIT]):
+        resto = seguinte.text if seguinte is not None and seguinte.type in (L.ID, L.INT_LIT) else "..."
+        return (f"índice calculado vai entre parênteses: escreva "
+                f"{linha[0].text}@({anterior.text} {tok.text} {resto}) recebe ...")
+    # x += 1, x++ (no começo da sentença)
+    if tok.type in ARITMETICOS and len(linha) == 1 and linha[0].type == L.ID \
+            and seguinte is not None and colado(tok, seguinte) and seguinte.text in ("=", tok.text):
+        x = linha[0].text
+        conta = f"{tok.text} 1" if seguinte.text == tok.text else f"{tok.text} ..."
+        return f"'{tok.text}{seguinte.text}' não existe na Quipo; escreva {x} recebe {x} {conta}"
+    # 3,14
+    if tok.type == L.VIRGULA and eh(anterior, L.INT_LIT) and eh(seguinte, L.INT_LIT) \
+            and {L.VALE, L.FIXO, L.RECEBE} & set(tipos):
+        return f"o real usa ponto, não vírgula: escreva {anterior.text}.{seguinte.text}"
+    # a = .não. b
+    if tok.type == L.OP_NAO and anterior is not None and anterior.type in COMPARACOES:
+        return "depois de uma comparação, a negação precisa de parênteses: a = (.não. b)"
+    # contrario mostre[x]
+    if eh(anterior, L.CONTRARIO) and tok.type not in (L.ABRE, L.QUANDO):
+        return "depois de 'contrario' vem o bloco ou outro quando: contrario << ... >> ou contrario quando CONDIÇÃO << ... >>"
+    # quando x > 0 mostre[x]  /  quando x > 0 entao << ... >>
+    if linha and linha[0].type in (L.QUANDO, L.DURANTE, L.CONTE) and len(linha) > 1 \
+            and (L.ATE in tipos or linha[0].type != L.CONTE) \
+            and anterior.type in FIM_DE_EXPRESSAO and (eh(tok, L.ID) or palavra_reservada(tok)):
+        forma = CABECALHOS[linha[0].type]
+        if eh(seguinte, L.ABRE):
+            return f"'{tok.text}' não existe na Quipo: depois do cabeçalho vem direto o '<<' ({forma})"
+        return f"falta '<<' depois do cabeçalho: {forma}"
+    return None
 
 
 # ------------------------------------------------------------- auxiliares
@@ -198,19 +351,99 @@ def palavra_reservada(tok):
     return tok is not None and tok.type not in (L.ID, Token.EOF) and tok.text.isalpha()
 
 
-def espera_nome(parser):
+def espera(parser, tipo):
+    """O parser aceitaria um token desse tipo no ponto do erro?"""
     try:
-        return L.ID in parser.getExpectedTokens()
+        return tipo in parser.getExpectedTokens()
     except Exception:
         return False
 
 
-def dentro_de_bloco(fluxo, tok):
-    nivel = 0
+def colado(a, b):
+    """Os dois tokens estão escritos um logo depois do outro, sem espaço?"""
+    return a is not None and b is not None and a.stop + 1 == b.start
+
+
+def bloco_aberto(fluxo, tok):
+    """Linha do '<<' mais interno ainda aberto antes de 'tok' (ou None)."""
+    abertos = []
     for k in range(tok.tokenIndex):
-        t = fluxo.get(k).type
-        nivel += (t == L.ABRE) - (t == L.FECHA)
-    return nivel > 0
+        t = fluxo.get(k)
+        if t.type == L.ABRE:
+            abertos.append(t.line)
+        elif t.type == L.FECHA and abertos:
+            abertos.pop()
+    return abertos[-1] if abertos else None
+
+
+def cabecalho_sem_bloco(parser, fluxo, tok, anterior):
+    """O erro vem logo depois de um cabeçalho (quando, durante, conte, receita...) que
+    terminou na linha anterior sem '<<'? Devolve o primeiro token do cabeçalho.
+
+    Na Quipo o '<<' pode ficar na linha seguinte ao cabeçalho; o erro é ele faltar."""
+    if not eh(anterior, L.NL) or tok.type == L.ABRE or not espera(parser, L.ABRE):
+        return None
+    k = anterior.tokenIndex - 1
+    if k < 0:
+        return None
+    cab = sentenca_ate(fluxo, fluxo.get(k)) + [fluxo.get(k)]
+    if cab[0].type in CABECALHOS:
+        return cab[0]
+    if cab[-1].type == L.CONTRARIO:
+        return cab[-1]
+    return None
+
+
+def declarado_antes(fluxo, tok):
+    """O nome já apareceu antes como 'nome é ...'? (então é um nome do programa, não um engano)"""
+    alvo = normaliza(tok.text)
+    for k in range(tok.tokenIndex - 1):
+        a = fluxo.get(k)
+        if a.type == L.ID and normaliza(a.text) == alvo and fluxo.get(k + 1).type == L.EH:
+            return True
+    return False
+
+
+def declaracao_sem_valor(linha):
+    """A sentença até aqui é 'nome é TIPO' (sem fileira, sem 'vale' nem 'fixo em')?"""
+    tipos = [t.type for t in linha]
+    return (len(linha) >= 3 and tipos[0] == L.ID and tipos[1] == L.EH
+            and not {L.VALE, L.FIXO, L.RECEBE, L.FILEIRA} & set(tipos))
+
+
+def valor_literal(tok, seguinte):
+    """Texto do literal que começa em 'tok' (3, -3, "a", verdade), ou None."""
+    if tok.type in LITERAIS:
+        return tok.text
+    if tok.type == L.MENOS and seguinte is not None and seguinte.type in (L.INT_LIT, L.REAL_LIT):
+        return "-" + seguinte.text
+    return None
+
+
+def sem_eh_colado(nome):
+    """'xé' ou 'xeh' (o 'é' colado no nome): devolve 'x'; senão None."""
+    for fim in ("é", "eh"):
+        if nome.lower().endswith(fim) and len(nome) > len(fim):
+            return nome[:-len(fim)]
+    return None
+
+
+def trecho(primeiro, ultimo):
+    """O texto do programa do token 'primeiro' até o 'ultimo', como foi escrito."""
+    return primeiro.getInputStream().getText(primeiro.start, ultimo.stop)
+
+
+def texto_de(linha):
+    return trecho(linha[0], linha[-1]) if linha else ""
+
+
+def resto_da_linha(fluxo, tok):
+    """Texto da sentença depois de 'tok' (sem ele), até o fim da linha."""
+    k = tok.tokenIndex + 1
+    fim = k
+    while fim < len(fluxo.tokens) and fluxo.get(fim).type not in (L.NL, Token.EOF):
+        fim += 1
+    return trecho(fluxo.get(k), fluxo.get(fim - 1)) if fim > k else ""
 
 
 def inicio_da_linha(fluxo, tok):

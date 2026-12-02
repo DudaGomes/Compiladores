@@ -1,0 +1,8 @@
+# confere se a temperatura lida está fora do normal: o 'ou' foi escrito '||' (na Quipo é '.ou.')
+temperatura é real vale pegue_real[]
+quando temperatura < 35.0 || temperatura > 37.5 <<
+    mostre["Atenção: temperatura fora do normal"]
+>>
+contrario <<
+    mostre["Temperatura normal"]
+>>

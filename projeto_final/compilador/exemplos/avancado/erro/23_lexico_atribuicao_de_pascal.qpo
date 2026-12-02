@@ -1,0 +1,10 @@
+# Erro léxico: ':=' (do Pascal) não existe na Quipo; a atribuição é 'recebe'
+receita fatorial usa n é inteiro dá inteiro <<
+    r é inteiro vale 1                       # variável local da receita
+    conte i em 2 até n <<
+        r := r * i
+    >>
+    devolva r
+>>
+
+mostre["5! = ", fatorial[5]]

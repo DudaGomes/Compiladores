@@ -1,0 +1,8 @@
+# Solução de controle escrita pela dupla (NÃO é código da LLM): prompt B1
+# Sintaxe da especificação de 28 páginas: constante, fileira, conte e redução media_de.
+N é inteiro fixo em 10
+numeros é fileira 1 até N de real
+conte i em 1 até N <<
+    numeros@i recebe pegue_real[]
+>>
+mostre["Média: ", media_de[numeros] com 2 casas]

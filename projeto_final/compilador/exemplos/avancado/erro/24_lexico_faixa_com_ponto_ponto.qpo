@@ -1,0 +1,7 @@
+# Erro léxico: '..' não existe na Quipo; a faixa da fileira é escrita com 'até' (1 até 5)
+receita primeiro usa v é fileira 1..5 de inteiro dá inteiro <<
+    devolva v@1
+>>
+
+notas é fileira 1 até 5 de inteiro
+mostre[primeiro[notas]]

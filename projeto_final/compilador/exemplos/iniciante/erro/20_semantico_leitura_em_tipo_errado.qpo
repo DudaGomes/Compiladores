@@ -1,0 +1,3 @@
+# Leitura: pegue_inteiro devolve inteiro, que não cabe numa variável texto
+nome é texto vale pegue_inteiro[]
+mostre["Olá, ", nome]

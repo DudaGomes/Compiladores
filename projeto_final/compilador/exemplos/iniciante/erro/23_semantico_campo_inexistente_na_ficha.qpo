@@ -1,0 +1,9 @@
+# Cadastro: a ficha Aluno não tem o campo 'idade'
+ficha Aluno <<
+    nome é texto
+    nota é real
+>>
+a é Aluno
+a:nome recebe "Carla"
+a:idade recebe 17
+mostre[a:nome]

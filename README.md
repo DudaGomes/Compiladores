@@ -13,16 +13,21 @@ executável com o clang. Não é preciso instalar nada com `pip`.
 
 ```bash
 cd projeto_final/compilador
-./quipo < exemplos/iniciante/ok/01_tipos_basicos.qpo   # compila: imprime a IR e gera ./programa
-./programa                                             # executa
-python3 testar.py                                      # roda os 114 exemplos
+./quipo < exemplos/iniciante/ok/01_tipos_basicos.qpo
+./programa
+python3 testar.py
 ```
+
+2ª linha: compila, imprime o LLVM IR e gera `./programa` e `programa.ll`; 3ª: executa o programa
+(este exemplo não lê entrada); 4ª: roda os 128 exemplos e confere as saídas (a última linha deve ser
+`Total: 128 exemplos, 0 falha(s).`). No zsh do macOS, `#` no meio da linha não é comentário: cole só
+os comandos.
 
 | Pasta | Conteúdo |
 |---|---|
-| `projeto_final/especificacao/` | especificação da linguagem (etapa 1, versão entregue), em HTML e PDF, e as gramáticas ANTLR |
+| `projeto_final/especificacao/` | especificação da linguagem (etapa 1, versão entregue de 28 páginas), em HTML e PDF, e as gramáticas ANTLR |
 | `projeto_final/compilador/` | compilador (etapa 2): ANTLR 4 + Python, geração de LLVM IR; veja o [README](projeto_final/compilador/README.md) |
-| `projeto_final/aplicacao/` | etapa 3: guia da Quipo para LLMs, prompts, ensaio dos algoritmos e a skill `quipo` do Claude |
-| `projeto_final/apresentacao/` | roteiro da apresentação da etapa 2 e a saída real dos comandos da demonstração |
+| `projeto_final/aplicacao/` | etapa 3: guia da Quipo para LLMs, prompts, ensaio dos algoritmos e a skill `quipo` |
+| `projeto_final/apresentacao/` | roteiro da apresentação da etapa 2 (`.md` e `.pdf`), a cola de uma página e a saída real do `demo.sh` |
 | `projeto_final/analise/` | análise do enunciado e das propostas de linguagem |
 | `tarefa07/` | Tarefa 7: gramáticas ANTLR da linguagem da tarefa |

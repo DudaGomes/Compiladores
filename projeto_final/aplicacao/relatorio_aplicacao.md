@@ -36,27 +36,42 @@ Algoritmos escolhidos (os três sugeridos pelo enunciado):
 | clang (gera o executável a partir do LLVM IR) | Apple clang 21.0.0 |
 | Compilador Quipo | `projeto_final/compilador` (entregue na etapa 2) |
 
-Todos os comandos abaixo partem da pasta `projeto_final/`.
+Os comandos de compilação e execução abaixo (seções 4 a 6 e o ensaio) partem da pasta
+`projeto_final/compilador/`. Entre nela uma única vez, no começo:
+
+```bash
+cd "/Volumes/HD duda/analisador/projeto_final/compilador"
+```
+
+Só o `conferir.sh` (seção 3.2) pode ser chamado de qualquer pasta. Os blocos de comando não têm
+comentários na mesma linha, porque no zsh do macOS o `#` no meio da linha não é comentário.
 
 ## 3. Como a linguagem foi ensinada à LLM
 
 O ensino foi feito **só com material escrito**, sem ajuste fino do modelo. Usamos três peças, em camadas:
 
-1. **A especificação oficial** (`especificacao/Especificacao_Quipo.pdf`), a mesma entregue em 30/11. Ela
-   traz o léxico, a gramática, os tipos, a semântica e exemplos de cada item. É a fonte da verdade: quando
+1. **A especificação oficial** (`especificacao/Especificacao_Quipo.pdf`, 28 páginas), a mesma entregue
+   em 30/11. Ela traz o léxico, a gramática, os tipos, a semântica e exemplos de cada item, e termina com
+   uma referência rápida (Apêndice D) e um guia rápido para LLMs (Apêndice E). É a fonte da verdade: quando
    o guia e a especificação parecerem divergir, vale a especificação.
 2. **O guia para LLM** (`aplicacao/guia_quipo_para_llm.md`). É um resumo operacional da especificação,
-   escrito para um modelo que conhece Python, C e Portugol e tende a repetir a sintaxe dessas linguagens.
-   Ele tem: regras de ouro; referência rápida; tabela de precedência; a tabela **"NÃO escreva → escreva"**;
-   padrões prontos (ler N valores, ler até o fim, contar, receitas); programas completos com entrada e
-   saída; as **mensagens reais do compilador** com a correção de cada uma; e um **checklist de 17 itens**
+   feito a partir dos Apêndices D e E e escrito para um modelo que conhece Python, C, Pascal e Portugol e
+   tende a repetir a sintaxe dessas linguagens. Ele tem: regras de ouro; um gabarito de programa (a ordem
+   segura das declarações); a referência rápida de cada construção, com exemplo curto (inclusive `muda`,
+   `fileira de T`, fatias, `conforme`, `basta quando`, `exige` e `garante`); a tabela **"NÃO escreva →
+   escreva"**, com as formas da versão antiga da Quipo e as de outras linguagens; receitas prontas de
+   algoritmos comuns (iteração de N elementos, média, maior e menor, Fibonacci, fatorial recursivo,
+   ordenação, busca linear e binária, contagem, leitura até acabar, inversão de fileira, tabuada, ficha
+   de aluno, validação com tipo com faixa); programas completos com entrada e saída; as **mensagens reais
+   do compilador** (de compilação e de execução) com a correção de cada uma; e um **checklist de 19 itens**
    para a LLM revisar o próprio código antes de responder. Todo bloco de código do guia foi compilado e
-   executado no nosso compilador.
+   executado no nosso compilador, e cada mensagem da tabela foi produzida por um programa de teste.
 3. **A skill do Claude** `quipo` (fonte em `aplicacao/skill_quipo/quipo/`, instalada em
    `~/.claude/skills/quipo/` para o Claude Code e empacotada em `aplicacao/quipo-skill.zip` para enviar no
    claude.ai em Configurações → Capacidades → Skills). Ela contém o `SKILL.md`, com as instruções de quando usá-la
-   (qualquer pedido "na linguagem Quipo"), o passo a passo (ler o guia, escrever, compilar se houver
-   compilador, revisar com o checklist) e um lembrete das regras, e o guia completo em `references/guia.md`.
+   (qualquer pedido "na linguagem Quipo"), o passo a passo (ler o guia, escrever, compilar com
+   `projeto_final/compilador/quipo` se houver terminal, revisar com o checklist) e um lembrete das regras, e
+   uma cópia idêntica do guia em `references/guia.md`.
    Assim, um pedido como "faça uma iteração de 10 elementos na linguagem Quipo" carrega as regras da
    linguagem automaticamente, sem anexar arquivos.
 
@@ -75,8 +90,9 @@ Compiladores. Ela não existe fora deste trabalho, então você não a conhece d
 Em anexo estão:
 1. Especificacao_Quipo.pdf: a especificação oficial da linguagem (léxico, sintaxe, tipos e
    semântica). Ela é a fonte da verdade.
-2. guia_quipo_para_llm.md: um guia resumido com as regras de ouro, a referência rápida, a tabela
-   "NÃO escreva → escreva", programas completos que compilam e o checklist final.
+2. guia_quipo_para_llm.md: um guia resumido com as regras de ouro, um gabarito de programa, a
+   referência rápida, a tabela "NÃO escreva → escreva", receitas prontas de algoritmos comuns,
+   programas completos que compilam, as mensagens de erro do compilador e o checklist final.
 
 Regras para todas as respostas desta conversa:
 - Use somente o que está nesses dois documentos. Não invente palavras-chave, funções nativas nem
@@ -111,8 +127,19 @@ Resposta da LLM:
 Para conferir os três de uma vez (compila, executa com as entradas e compara com as esperadas):
 
 ```bash
-sh aplicacao/ensaio/conferir.sh
+sh ../aplicacao/ensaio/conferir.sh
 ```
+
+(de dentro de `compilador/`; de `projeto_final/` é `sh aplicacao/ensaio/conferir.sh`). Ele compila
+numa pasta temporária, que apaga no fim, e termina com `falhas: 0   sem código ainda: 0` quando os
+três estão certos. Para ver que as entradas e saídas esperadas são atingíveis, há soluções de
+controle **escritas pela dupla** (não pela LLM) em `aplicacao/ensaio/referencia/`:
+`FONTES=../aplicacao/ensaio/referencia sh ../aplicacao/ensaio/conferir.sh` dá `falhas: 0`.
+
+Os comandos das seções 4.3, 5.3 e 6.3 gravam o executável e o `.ll` dentro de `compilador/`. Rode
+sempre a compilação antes da execução (para não executar um binário antigo) e, antes de montar
+qualquer ZIP, apague-os com `rm -f media10 maior20 fibonacci15 media10.ll maior20.ll fibonacci15.ll`
+(dentro de `compilador/`).
 
 ---
 
@@ -141,7 +168,7 @@ Lembre-se de revisar com o checklist antes de responder.
 ### 4.3 Compilação
 
 ```bash
-cd compilador && ./quipo -o media10 < ../aplicacao/ensaio/media10.qpo
+./quipo -o media10 < ../aplicacao/ensaio/media10.qpo
 ```
 
 Resultado: [compilou: código de saída 0, LLVM IR impresso na tela e salvo em `compilador/media10.ll`,
@@ -207,7 +234,7 @@ Lembre-se de revisar com o checklist antes de responder.
 ### 5.3 Compilação
 
 ```bash
-cd compilador && ./quipo -o maior20 < ../aplicacao/ensaio/maior20.qpo
+./quipo -o maior20 < ../aplicacao/ensaio/maior20.qpo
 ```
 
 Resultado: [compilou / erro: ver tabela de rodadas]
@@ -279,7 +306,7 @@ garante que todos os termos cabem no `inteiro` de 32 bits da Quipo.
 ### 6.3 Compilação
 
 ```bash
-cd compilador && ./quipo -o fibonacci15 < ../aplicacao/ensaio/fibonacci15.qpo
+./quipo -o fibonacci15 < ../aplicacao/ensaio/fibonacci15.qpo
 ```
 
 Resultado: [compilou / erro: ver tabela de rodadas]
@@ -344,12 +371,13 @@ O compilador da Quipo recusou o programa com a(s) mensagem(ns) abaixo:
 [colar aqui a saída do compilador]
 
 Corrija o programa usando somente a especificação e o guia. Procure a mensagem na seção 6 do guia
-("Erros de compilação frequentes"), corrija a linha indicada e confira se o mesmo erro não se repete em
+("Erros frequentes"), corrija a linha indicada e confira se o mesmo erro não se repete em
 outras linhas. O compilador para no primeiro erro sintático, então revise o programa inteiro com o
 checklist da seção 7 antes de responder. Devolva o programa inteiro corrigido num único bloco de código.
 ```
 
-**D. Compilou, mas a saída está errada:**
+**D. Compilou, mas a saída está errada** (ou o programa parou com `Erro de execução na linha N: ...`, que
+entra na saída obtida):
 
 ```text
 O programa compilou, mas com a entrada abaixo a saída não é a esperada.
@@ -361,8 +389,9 @@ Saída esperada:
 Saída obtida:
 [colar o que o programa mostrou]
 
-Encontre o erro de lógica ou de formato, corrija usando somente a especificação e o guia, revise com o
-checklist da seção 7 e devolva o programa inteiro corrigido num único bloco de código.
+Encontre o erro de lógica ou de formato (os erros de execução estão explicados na seção 6 do guia),
+corrija usando somente a especificação e o guia, revise com o checklist da seção 7 e devolva o programa
+inteiro corrigido num único bloco de código.
 ```
 
 ---
@@ -383,30 +412,59 @@ ela se corrigir e o que isso mostra sobre a especificação e o guia.]
 | Arquivo | Conteúdo |
 |---|---|
 | `aplicacao/prompts.md` | todos os prompts, na forma em que foram enviados |
-| `aplicacao/guia_quipo_para_llm.md` | guia anexado ao prompt de ensino |
-| `especificacao/Especificacao_Quipo.pdf` | especificação anexada ao prompt de ensino |
-| `aplicacao/ensaio/*.qpo` | código gerado pela LLM (versão final de cada algoritmo) |
+| `aplicacao/guia_quipo_para_llm.md` | guia anexado ao prompt de ensino (escrito para a especificação de 28 páginas) |
+| `aplicacao/skill_quipo/`, `aplicacao/quipo-skill.zip` | a skill `quipo` (instruções e cópia do guia) e o pacote `.zip` da skill (ver o item 3 da seção 3) |
+| `especificacao/Especificacao_Quipo.pdf` | especificação de 28 páginas anexada ao prompt de ensino |
+| `aplicacao/ensaio/*.qpo` | código gerado pela LLM no dia (versão final de cada algoritmo) |
 | `aplicacao/ensaio/*.in`, `*.esperado` | entradas de teste e saídas esperadas |
-| `aplicacao/ensaio/conferir.sh` | compila, executa e compara os três algoritmos |
-| `compilador/media10.ll`, `maior20.ll`, `fibonacci15.ll` | LLVM IR gerado na compilação |
+| `aplicacao/ensaio/conferir.sh` | compila, executa e compara os três algoritmos (numa pasta temporária) |
+| `aplicacao/ensaio/ensaio_0112/` | código, entradas e saídas do ensaio de 01/12 (histórico: guia da versão antiga e pedidos mais simples) |
+| `aplicacao/ensaio/referencia/` | soluções de controle escritas pela dupla, **não** pela LLM (só para validar os `.esperado`) |
+| `compilador/media10.ll`, `maior20.ll`, `fibonacci15.ll` | LLVM IR gerado pelos comandos das seções 4.3, 5.3 e 6.3 |
 
 [Anexar prints da tela da conversa com a LLM e do terminal com a compilação e a execução.]
+
+## 10. Entrega da etapa 3 (checklist)
+
+O enunciado pede um **PDF com os prompts, o comando de compilação e o comando de execução**. Este
+arquivo é o modelo desse PDF. No dia:
+
+1. Preencher todos os colchetes: data, LLM e versão, resposta ao prompt de ensino, código gerado,
+   resultado da compilação, saída do programa, testes extra, tabelas de rodadas, resumo e prints.
+   Conferir, de dentro de `aplicacao/`, que não sobrou nenhum com `grep -n '\[' relatorio_aplicacao.md`
+   (os únicos `[` que podem ficar são os das chamadas Quipo, como `pegue_real[]` e `mostre[...]`).
+2. Conferir os três com o `conferir.sh` (`falhas: 0   sem código ainda: 0`).
+3. Gerar `aplicacao/relatorio_aplicacao.pdf` a partir deste `.md`. O pandoc não está instalado no
+   Mac; usar o mesmo caminho do `roteiro_etapa2.pdf` (HTML impresso pelo Chrome) ou abrir o `.md`
+   num visualizador de Markdown (por exemplo, a pré-visualização do VS Code) e imprimir em PDF.
+4. Conferir no PDF: o prompt de ensino e os 3 prompts na íntegra; para cada algoritmo, o comando de
+   compilação (`./quipo -o media10 < ../aplicacao/ensaio/media10.qpo`, idem `maior20` e
+   `fibonacci15`), o comando de execução (`./media10 < ../aplicacao/ensaio/media10.in`, idem), a
+   entrada e a saída real.
+5. Apagar os executáveis e `.ll` gerados em `compilador/` (seção 3.2) e incluir o PDF na entrega.
 
 ---
 
 ## Ensaio de 01/12
 
-Ensaio geral feito antes da apresentação. Uma LLM (Claude Sonnet) que só leu o guia (`aplicacao/guia_quipo_para_llm.md`) escreveu os três programas abaixo. Os pedidos do ensaio são mais simples que os prompts B1, B2 e B3 da apresentação (seções 4 a 6), por isso as entradas e as saídas do ensaio ficaram em arquivos próprios `*_0112.in` e `*_0112.out`, sem mexer nos `.in` e `.esperado` da apresentação. O código foi gravado sem nenhuma alteração em `aplicacao/ensaio/<nome>.qpo` (UTF-8).
+> **Histórico.** Este ensaio foi feito com o guia da **versão antiga** da linguagem (a da especificação de
+> 17 páginas, com `tipo Nota é real de 0.0 até 10.0`, parâmetros alteráveis sem `muda` e receitas chamadas
+> antes de serem declaradas). A especificação entregue é a de 28 páginas, e o guia foi reescrito para ela
+> em 02/12. Os três programas abaixo não usam nenhuma construção que mudou: conferimos que compilam no
+> compilador atual e dão as mesmas saídas. Os arquivos de `aplicacao/ensaio/ensaio_0112/` ficam só como
+> registro (há um `LEIA.md` lá); o ensaio que vale para a apresentação precisa ser refeito com o guia novo
+> e os prompts A, B1, B2 e B3.
 
-Comandos usados (a partir de `projeto_final/`):
+Ensaio geral feito antes da apresentação. Uma LLM (Claude Sonnet) que só leu o guia (`aplicacao/guia_quipo_para_llm.md`, na versão antiga) escreveu os três programas abaixo. Os pedidos do ensaio são mais simples que os prompts B1, B2 e B3 da apresentação (seções 4 a 6), por isso as entradas e as saídas do ensaio ficaram em arquivos próprios `*_0112.in` e `*_0112.out`, sem mexer nos `.in` e `.esperado` da apresentação. O código foi gravado sem nenhuma alteração em `aplicacao/ensaio/ensaio_0112/<nome>.qpo` (UTF-8). Esses arquivos ficam numa subpasta para não ocupar os nomes `aplicacao/ensaio/<nome>.qpo`, onde vai o código gerado no dia com os prompts B1 a B3.
+
+Comandos usados (a partir de `projeto_final/compilador/`):
 
 ```bash
-cd compilador
-./quipo -o ../aplicacao/ensaio/<nome> < ../aplicacao/ensaio/<nome>.qpo > ../aplicacao/ensaio/<nome>.ll.txt
-../aplicacao/ensaio/<nome> < ../aplicacao/ensaio/<nome>_0112.in > ../aplicacao/ensaio/<nome>_0112.out
+./quipo -o ../aplicacao/ensaio/ensaio_0112/<nome> < ../aplicacao/ensaio/ensaio_0112/<nome>.qpo > ../aplicacao/ensaio/ensaio_0112/<nome>.ll.txt
+../aplicacao/ensaio/ensaio_0112/<nome> < ../aplicacao/ensaio/ensaio_0112/<nome>_0112.in > ../aplicacao/ensaio/ensaio_0112/<nome>_0112.out
 ```
 
-No `fibonacci15`, que não lê nada, a execução foi `../aplicacao/ensaio/fibonacci15 < /dev/null > ../aplicacao/ensaio/fibonacci15_0112.out`. Os executáveis e os `.ll` e `.ll.txt` gerados foram apagados ao final; ficaram os `.qpo`, os `_0112.in` e os `_0112.out`.
+No `fibonacci15`, que não lê nada, a execução foi `../aplicacao/ensaio/ensaio_0112/fibonacci15 < /dev/null > ../aplicacao/ensaio/ensaio_0112/fibonacci15_0112.out`. Os executáveis e os `.ll` e `.ll.txt` gerados foram apagados ao final; ficaram os `.qpo`, os `_0112.in` e os `_0112.out`.
 
 ### E1. `media10`
 
@@ -416,7 +474,7 @@ Pedido:
 Escreva um programa Quipo que leia 10 números reais da entrada padrão e mostre a média deles com 2 casas decimais.
 ```
 
-Código gerado (`aplicacao/ensaio/media10.qpo`):
+Código gerado (`aplicacao/ensaio/ensaio_0112/media10.qpo`):
 
 ```quipo
 # Média de 10 números reais lidos da entrada padrão
@@ -432,7 +490,7 @@ mostre["Média: ", media com 2 casas]
 Compilação:
 
 ```bash
-cd compilador && ./quipo -o ../aplicacao/ensaio/media10 < ../aplicacao/ensaio/media10.qpo > ../aplicacao/ensaio/media10.ll.txt
+./quipo -o ../aplicacao/ensaio/ensaio_0112/media10 < ../aplicacao/ensaio/ensaio_0112/media10.qpo > ../aplicacao/ensaio/ensaio_0112/media10.ll.txt
 ```
 
 Resultado: **compilou de primeira** (código de saída 0, LLVM IR gerado, nenhuma mensagem de erro).
@@ -440,7 +498,7 @@ Resultado: **compilou de primeira** (código de saída 0, LLVM IR gerado, nenhum
 Execução:
 
 ```bash
-../aplicacao/ensaio/media10 < ../aplicacao/ensaio/media10_0112.in > ../aplicacao/ensaio/media10_0112.out
+../aplicacao/ensaio/ensaio_0112/media10 < ../aplicacao/ensaio/ensaio_0112/media10_0112.in > ../aplicacao/ensaio/ensaio_0112/media10_0112.out
 ```
 
 Entrada (`media10_0112.in`):
@@ -467,7 +525,7 @@ Pedido:
 Escreva um programa Quipo que leia 20 números inteiros da entrada padrão e mostre o maior deles.
 ```
 
-Código gerado (`aplicacao/ensaio/maior20.qpo`):
+Código gerado (`aplicacao/ensaio/ensaio_0112/maior20.qpo`):
 
 ```quipo
 MAX_NUMEROS é inteiro fixo em 20
@@ -484,7 +542,7 @@ mostre["Maior: ", maior]
 Compilação:
 
 ```bash
-cd compilador && ./quipo -o ../aplicacao/ensaio/maior20 < ../aplicacao/ensaio/maior20.qpo > ../aplicacao/ensaio/maior20.ll.txt
+./quipo -o ../aplicacao/ensaio/ensaio_0112/maior20 < ../aplicacao/ensaio/ensaio_0112/maior20.qpo > ../aplicacao/ensaio/ensaio_0112/maior20.ll.txt
 ```
 
 Resultado: **compilou de primeira** (código de saída 0, LLVM IR gerado, nenhuma mensagem de erro).
@@ -492,7 +550,7 @@ Resultado: **compilou de primeira** (código de saída 0, LLVM IR gerado, nenhum
 Execução:
 
 ```bash
-../aplicacao/ensaio/maior20 < ../aplicacao/ensaio/maior20_0112.in > ../aplicacao/ensaio/maior20_0112.out
+../aplicacao/ensaio/ensaio_0112/maior20 < ../aplicacao/ensaio/ensaio_0112/maior20_0112.in > ../aplicacao/ensaio/ensaio_0112/maior20_0112.out
 ```
 
 Entrada (`maior20_0112.in`):
@@ -509,7 +567,7 @@ Saída obtida (`maior20_0112.out`):
 Maior: 99
 ```
 
-Resultado: **saída correta**. Começa `maior` em 0, mas o `quando i = 1 .ou. n > maior` cobre o caso de todos negativos: com 20 negativos (`-20 -3 -7 -1 -50 ... -5`) a saída foi `Maior: -1`, correta. Este pedido usa **inteiros**; com o `maior20.in` da apresentação (reais, como `33.5`) o programa para com `Erro de execução na linha 4: entrada inválida` (código 1). Isso é esperado, porque o pedido do ensaio e o prompt B2 são diferentes.
+Resultado: **saída correta**. Começa `maior` em 0, mas o `quando i = 1 .ou. n > maior` cobre o caso de todos negativos: com 20 negativos (`-20 -3 -7 -1 -50 ... -5`) a saída foi `Maior: -1`, correta. Este pedido usa **inteiros**; com o `maior20.in` da apresentação (reais, como `33.5`) o programa para com `Erro de execução na linha 4: entrada inválida: esperado um inteiro` (código 1). Isso é esperado, porque o pedido do ensaio e o prompt B2 são diferentes.
 
 ### E3. `fibonacci15`
 
@@ -519,7 +577,7 @@ Pedido:
 Escreva um programa Quipo que mostre os 15 primeiros termos da sequência de Fibonacci, começando em 0 e 1.
 ```
 
-Código gerado (`aplicacao/ensaio/fibonacci15.qpo`):
+Código gerado (`aplicacao/ensaio/ensaio_0112/fibonacci15.qpo`):
 
 ```quipo
 a é inteiro vale 0
@@ -536,7 +594,7 @@ mostre[]
 Compilação:
 
 ```bash
-cd compilador && ./quipo -o ../aplicacao/ensaio/fibonacci15 < ../aplicacao/ensaio/fibonacci15.qpo > ../aplicacao/ensaio/fibonacci15.ll.txt
+./quipo -o ../aplicacao/ensaio/ensaio_0112/fibonacci15 < ../aplicacao/ensaio/ensaio_0112/fibonacci15.qpo > ../aplicacao/ensaio/ensaio_0112/fibonacci15.ll.txt
 ```
 
 Resultado: **compilou de primeira** (código de saída 0, LLVM IR gerado, nenhuma mensagem de erro).
@@ -544,7 +602,7 @@ Resultado: **compilou de primeira** (código de saída 0, LLVM IR gerado, nenhum
 Execução (sem entrada):
 
 ```bash
-../aplicacao/ensaio/fibonacci15 < /dev/null > ../aplicacao/ensaio/fibonacci15_0112.out
+../aplicacao/ensaio/ensaio_0112/fibonacci15 < /dev/null > ../aplicacao/ensaio/ensaio_0112/fibonacci15_0112.out
 ```
 
 Saída esperada: `0 1 1 2 3 5 8 13 21 34 55 89 144 233 377`
@@ -565,4 +623,25 @@ Resultado: **saída correta**. Não lê entrada (o pedido do ensaio fixa 15 term
 | `maior20` | sim | sim (`Maior: 99`) | 0 |
 | `fibonacci15` | sim | sim (15 termos, de 0 a 377) | 0 |
 
-Os três programas escritos pela LLM só com o guia compilaram de primeira e executaram corretamente. Pontos de atenção para o dia: (1) os prompts B1 a B3 pedem formato exato e entradas diferentes das do ensaio, então o resultado da apresentação ainda precisa ser conferido com `sh aplicacao/ensaio/conferir.sh`; (2) os `.qpo` deste ensaio ocupam os nomes `media10.qpo`, `maior20.qpo` e `fibonacci15.qpo`, que o `conferir.sh` usa; no dia, eles devem ser substituídos pelo código gerado na apresentação.
+Os três programas escritos pela LLM só com o guia compilaram de primeira e executaram corretamente. Pontos de atenção para o dia: (1) os prompts B1 a B3 pedem formato exato e entradas diferentes das do ensaio, então o resultado da apresentação ainda precisa ser conferido com `sh aplicacao/ensaio/conferir.sh`; (2) os `.qpo` deste ensaio ficam em `aplicacao/ensaio/ensaio_0112/`, e não nos nomes que o `conferir.sh` lê: com eles, o `conferir.sh` daria 4 falhas de propósito (o `maior20` do ensaio lê inteiros e para com `entrada inválida` no `33.5`; o `fibonacci15` do ensaio não lê N e escreve os termos numa linha só), porque os pedidos eram outros; (3) os prompts B1 a B3 exatos e o guia novo ainda não passaram por uma LLM: antes do dia, refazer o ensaio numa conversa nova com o prompt A (especificação de 28 páginas e guia novo anexados) e depois B1, B2 e B3 sem alteração, colar as respostas em `aplicacao/ensaio/<nome>.qpo` e confirmar `falhas: 0` no `conferir.sh`. Se algum prompt B causar erro de compilação ou de formato, ajustar o prompt ou o guia e registrar aqui.
+
+## Validação do guia novo (02/12)
+
+Depois da reescrita do guia para a especificação de 28 páginas, dois modelos diferentes (um pequeno e um
+médio), cada um numa conversa nova e lendo **só** `aplicacao/guia_quipo_para_llm.md`, escreveram 12 programas
+cada um, com os mesmos 12 pedidos: iteração de 10 elementos, média de N notas, maior de 20 reais negativos,
+15 termos de Fibonacci, fatorial recursivo com `exige`, ordenação de 5 inteiros com receita, contagem de
+pares e ímpares até a entrada acabar, tabuada, inversão de uma fileira no lugar, ficha `Aluno` com fileira de
+notas, busca binária e tipo `Nota` com faixa (conceito ou "inválida" sem parar com erro). Cada programa foi
+compilado uma única vez, sem correção, e executado com uma entrada de teste. Conferimos de novo os 24 no
+compilador atual: mesmas saídas, e o caminho "não encontrado" da busca binária também funciona.
+
+| Modelo | Compilaram de primeira | Saída correta |
+|---|---|---|
+| pequeno | 12 de 12 | 12 de 12 |
+| médio | 12 de 12 | 12 de 12 |
+| **total** | **24 de 24** | **24 de 24** |
+
+Nenhuma falha foi atribuível ao guia, por isso ele não mudou. Um dos modelos estranhou que, quando a
+compilação dá certo, o `./quipo -o prog` escreve a LLVM IR na saída padrão (e grava `prog.ll`); isso é o
+comportamento esperado do compilador e não afeta o código gerado pela LLM.
