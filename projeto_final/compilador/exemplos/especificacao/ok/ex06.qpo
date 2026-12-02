@@ -1,0 +1,10 @@
+r é real vale 7 / 2                      # 3.5
+q é inteiro vale 7 quociente 2           # 3
+m é inteiro vale 7 resto 2               # 1
+p é inteiro vale 2 ^ 3 ^ 2               # 512, pois 2 ^ (3 ^ 2)
+n é inteiro vale -p + 1                  # -511
+x é real vale (1 + 2) * 1.5              # 4.5
+ok é lógico vale .não. (q > m) .e. (r ~= 0 .ou. "a" = "b")     # mentira
+fora é lógico vale x < 0 .ou. x > 10     # mentira
+par é lógico vale q resto 2 = 0          # mentira
+# grande é inteiro vale 50000 * 50000    erro de compilação: estouro de inteiro

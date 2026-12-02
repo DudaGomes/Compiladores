@@ -1,0 +1,5 @@
+v é fileira 1 até 10 de real
+conte i em 1 até 10 <<
+    v@i recebe pegue_real[]
+>>
+mostre["Média: ", media_de[v] com 2 casas]

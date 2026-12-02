@@ -1,0 +1,8 @@
+qtd é inteiro vale 0
+soma é real vale 0.0
+durante .não. acabou[] <<
+    x é real vale pegue_real[]
+    soma recebe soma + x
+    qtd recebe qtd + 1
+>>
+quando qtd > 0 << mostre["Média: ", soma / qtd com 2 casas] >>

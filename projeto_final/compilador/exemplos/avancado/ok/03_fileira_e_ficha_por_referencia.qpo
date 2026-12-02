@@ -1,4 +1,4 @@
-# Fileiras e fichas passam por referência: a receita altera o argumento.
+# Fileiras e fichas passam por referência; com muda, a receita altera o argumento.
 # 'resume' devolve vários resultados preenchendo a ficha recebida.
 TAM é inteiro fixo em 5
 
@@ -8,19 +8,19 @@ ficha Resumo <<
     soma é inteiro
 >>
 
-receita le_valores usa v é fileira 1 até TAM de inteiro <<
+receita le_valores usa muda v é fileira 1 até TAM de inteiro <<
     conte i em 1 até TAM <<
         v@i recebe pegue_inteiro[]
     >>
 >>
 
-receita dobra_todos usa v é fileira 1 até 5 de inteiro <<   # 1 até 5 = 1 até TAM
+receita dobra_todos usa muda v é fileira 1 até 5 de inteiro <<   # 1 até 5 = 1 até TAM
     conte i em 1 até 5 <<
         v@i recebe v@i * 2
     >>
 >>
 
-receita resume usa v é fileira 1 até TAM de inteiro, r é Resumo <<
+receita resume usa v é fileira 1 até TAM de inteiro, muda r é Resumo <<
     r:menor recebe v@1
     r:maior recebe v@1
     r:soma recebe 0

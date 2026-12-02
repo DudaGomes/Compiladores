@@ -1,0 +1,7 @@
+Erro semântico na linha 4: 'LIMITE' é constante e não pode receber atribuição
+Erro semântico na linha 5: a condição precisa ser lógica (um número não é verdadeiro nem falso)
+Erro semântico na linha 6: 'i' é a variável do conte e não pode receber atribuição; para mexer no contador use durante
+Erro semântico na linha 7: este conte nunca executa (10 até 1 com passo 1); para contar para trás use pulando -1
+Erro semântico na linha 8: basta só pode aparecer dentro de durante ou conte
+Erro semântico na linha 9: conforme não cobre todos os valores; acrescente contrario
+Erro semântico na linha 11: o valor 5 já aparece no sendo da linha 10

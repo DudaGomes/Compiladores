@@ -1,1 +1,1 @@
-Erro sintático na linha 5: fim do programa inesperado: o bloco aberto com '<<' na linha 3 não foi fechado com '>>'
+Erro sintático na linha 5: o programa terminou antes do esperado: o bloco aberto com '<<' na linha 3 não foi fechado com '>>'

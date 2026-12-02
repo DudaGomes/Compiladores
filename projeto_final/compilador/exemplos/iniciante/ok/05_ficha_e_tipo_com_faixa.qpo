@@ -1,12 +1,12 @@
 # Boletim escolar: tipos com faixa de valores (conceito do Ada) e fichas (registros)
 
 # tipos com faixa: os dois limites fazem parte da faixa
-tipo Nota é real de 0.0 até 10.0
-tipo Faltas é inteiro de 0 até 20
-tipo Ajuste é inteiro de -5 até 5              # faixa com limite negativo
-tipo Percentual é real de 0 até 100            # limites inteiros convertidos para real
+tipo Nota é real 0.0 até 10.0
+tipo Faltas é inteiro 0 até 20
+tipo Ajuste é inteiro -5 até 5              # faixa com limite negativo
+tipo Percentual é real 0 até 100            # limites inteiros convertidos para real
 LIMITE_FALTAS é inteiro fixo em 15
-tipo Presenca é inteiro de 0 até LIMITE_FALTAS # limite dado por constante
+tipo Presenca é inteiro 0 até LIMITE_FALTAS # limite dado por constante
 
 # ficha: um campo por linha (tipo básico, tipo com faixa ou fileira)
 ficha Aluno <<

@@ -1,0 +1,6 @@
+maior é inteiro vale pegue_inteiro[]
+conte i em 2 até 20 <<
+    x é inteiro vale pegue_inteiro[]
+    quando x > maior << maior recebe x >>
+>>
+mostre["Maior: ", maior]

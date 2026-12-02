@@ -1,0 +1,8 @@
+Erro semântico na linha 2: 'calcula' é chamada antes de ser declarada
+Erro semântico na linha 5: 'n' é parâmetro só de leitura; declare-o com muda ou copie para uma local
+Erro semântico na linha 7: a receita 'media' tem dá mas nenhum devolva
+Erro semântico na linha 9: 'total' já foi declarado na linha 8; uma local não pode repetir outra local ou parâmetro visível
+Erro semântico na linha 13: 'v' de 'media' espera fileira de real, veio fileira de inteiro (o tipo do elemento precisa ser idêntico)
+Erro semântico na linha 14: 'linha' é procedimento (não tem dá) e não pode ser usado em expressão
+Erro semântico na linha 15: 'incrementa' recebe 1 argumento(s), mas foram passados 2
+Erro semântico na linha 16: devolva só pode aparecer dentro de uma receita

@@ -1,0 +1,6 @@
+idade é inteiro vale 20
+altura é real vale 1.75
+nome é texto vale "Ana"
+ativo é lógico vale verdade
+contador é inteiro                # começa em 0
+peso é real vale 70               # o inteiro 70 vira 70.0

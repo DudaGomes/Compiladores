@@ -1,6 +1,6 @@
 # Variáveis globais lidas e alteradas por receitas, constantes global e local,
 # local escondendo global e parâmetro com o nome de uma global declarada depois.
-mostra_contador[]                      # a global já existe, com o valor inicial 0
+# Tudo é declarado antes de ser usado.
 contador é inteiro vale 0
 saldo é real vale 100.0
 LIMITE é real fixo em 50.0
@@ -8,6 +8,7 @@ LIMITE é real fixo em 50.0
 receita mostra_contador <<
     mostre["contador = ", contador]
 >>
+mostra_contador[]                      # a global já existe, com o valor que recebeu
 
 receita registra usa valor é real <<
     contador recebe contador + 1        # altera a global

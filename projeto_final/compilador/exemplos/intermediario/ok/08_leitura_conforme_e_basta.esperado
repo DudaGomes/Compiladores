@@ -1,0 +1,15 @@
+lidos: 7
+17 é ímpar
+-15 é negativo e ímpar
+3 é ímpar
+pares: 4
+de trás para frente: 120 3 88 -15 0 17 4 
+4: um dígito
+17: dois dígitos
+0: zero
+-15: dois dígitos
+88: dois dígitos
+3: um dígito
+120: outro
+mês 1: verão
+posições antes do primeiro valor > 50: 4

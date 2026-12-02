@@ -1,0 +1,11 @@
+ficha Aluno <<
+    nome é texto
+    nota é real
+    provas é fileira 1 até 3 de real
+>>
+aluno é Aluno                                # tipos têm espaço de nomes próprio
+turma é fileira 1 até 30 de Aluno            # fileira de fichas
+aluno:nome recebe "Caio"
+aluno:provas@2 recebe 8.0
+turma@3:nota recebe 6.5
+turma@1 recebe aluno                         # copia todos os campos

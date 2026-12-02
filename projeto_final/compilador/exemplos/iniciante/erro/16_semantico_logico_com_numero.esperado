@@ -1,1 +1,1 @@
-Erro semântico na linha 4: o operador '.e.' exige valores lógicos, mas recebeu real
+Erro semântico na linha 4: .e. liga valores lógicos, não real

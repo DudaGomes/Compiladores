@@ -1,0 +1,12 @@
+# Erros semânticos de atribuição e controle de fluxo
+LIMITE é inteiro fixo em 10
+x é inteiro vale 5
+LIMITE recebe 20
+quando x << mostre["x"] >>
+conte i em 1 até 5 << i recebe i + 1 >>
+conte i em 10 até 1 << mostre[i] >>
+basta
+conforme x <<
+    sendo 1 até 5 << mostre["pequeno"] >>
+    sendo 5 até 9 << mostre["médio"] >>
+>>

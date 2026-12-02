@@ -4,7 +4,7 @@ ficha Ponto <<
     y é real
 >>
 
-receita move usa p é Ponto, dx é real <<
+receita move usa muda p é Ponto, dx é real <<
     p:x recebe p:x + dx
 >>
 

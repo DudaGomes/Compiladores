@@ -1,6 +1,6 @@
 # Receitas com parâmetros de tipo com faixa e que devolvem tipo com faixa.
-tipo Nota é real de 0.0 até 10.0
-tipo Dia é inteiro de 1 até 7
+tipo Nota é real 0.0 até 10.0
+tipo Dia é inteiro 1 até 7
 
 receita ajusta usa n é Nota, bonus é real dá Nota <<
     quando n + bonus > 10.0 << devolva 10.0 >>

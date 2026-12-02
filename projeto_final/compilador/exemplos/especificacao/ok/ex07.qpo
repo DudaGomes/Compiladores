@@ -1,0 +1,7 @@
+dados é fileira 1 até 100 de real
+n é inteiro vale 0
+durante .não. acabou[] .e. n < 100 <<
+    n recebe n + 1
+    dados@n recebe pegue_real[]
+>>
+quando n > 0 << mostre["Média: ", media_de[dados@(1 até n)]] >>

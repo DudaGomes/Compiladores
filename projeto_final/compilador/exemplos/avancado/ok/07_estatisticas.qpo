@@ -1,15 +1,15 @@
 # Fileira de tipo com faixa passada a receitas; 'conta_faixas' devolve
-# vários resultados preenchendo a fileira 'cont' (índices de 0 a 4).
-tipo Nota é real de 0.0 até 10.0
+# vários resultados preenchendo a fileira 'cont' (muda, índices de 0 a 4).
+tipo Nota é real 0.0 até 10.0
 N é inteiro fixo em 6
 
-receita le_notas usa v é fileira 1 até N de Nota <<
+receita le_notas usa muda v é fileira 1 até N de Nota <<
     conte i em 1 até N <<
         v@i recebe pegue_real[]
     >>
 >>
 
-receita conta_faixas usa v é fileira 1 até N de Nota, cont é fileira 0 até 4 de inteiro <<
+receita conta_faixas usa v é fileira 1 até N de Nota, muda cont é fileira 0 até 4 de inteiro <<
     conte i em 1 até N <<
         f é inteiro vale inteiro_de[v@i / 2.0]
         quando f > 4 << f recebe 4 >>

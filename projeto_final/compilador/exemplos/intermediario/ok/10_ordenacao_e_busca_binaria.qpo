@@ -1,0 +1,28 @@
+# ordenação (bolha) e busca binária
+v é fileira 1 até 8 de inteiro
+conte i em 1 até 8 << v@i recebe pegue_inteiro[] >>
+trocou é lógico vale verdade
+durante trocou <<
+    trocou recebe mentira
+    conte i em 1 até 7 <<
+        quando v@i > v@(i + 1) <<
+            aux é inteiro vale v@i
+            v@i recebe v@(i + 1)
+            v@(i + 1) recebe aux
+            trocou recebe verdade
+        >>
+    >>
+>>
+conte i em 1 até 8 << exiba[v@i, " "] >>
+mostre[]
+alvo é inteiro vale 42
+ini é inteiro vale 1
+fim é inteiro vale 8
+pos é inteiro vale 0
+durante ini <= fim .e. pos = 0 <<
+    meio é inteiro vale (ini + fim) quociente 2
+    quando v@meio = alvo << pos recebe meio >>
+    contrario quando v@meio < alvo << ini recebe meio + 1 >>
+    contrario << fim recebe meio - 1 >>
+>>
+mostre["42 está na posição ", pos]

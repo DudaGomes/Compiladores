@@ -1,0 +1,14 @@
+# lê as temperaturas das 24 horas de um dia e resume os dados
+tipo Celsius é real -50.0 até 60.0
+LIMITE é Celsius fixo em 30.0
+horas é fileira 0 até 23 de Celsius
+conte h em 0 até 23 <<
+    horas@h recebe pegue_real[]
+>>
+quentes é inteiro vale 0
+conte h em 0 até 23 <<
+    quando horas@h > LIMITE << quentes recebe quentes + 1 >>
+>>
+mostre["Média do dia: ", media_de[horas] com 1 casa]
+mostre["Máxima: ", maior_de[horas] com 1 casa, "  Mínima: ", menor_de[horas] com 1 casa]
+mostre["Horas acima de ", LIMITE com 0 casas, " graus: ", quentes]

@@ -1,0 +1,11 @@
+# Erros semânticos: tipos, faixas e expressões estáticas
+tipo Nota é real 0.0 até 10.0
+idade é inteiro vale 20.5
+nome é texto vale "Ana"
+saudacao é texto vale "Olá, " + nome
+n é Nota vale 12.5
+grande é inteiro vale 50000 * 50000
+v é fileira 1 até 3 de inteiro
+v@4 recebe 1
+ok é lógico vale verdade < mentira
+mostre[total]

@@ -1,1 +1,1 @@
-Erro sintático na linha 2: a ordem do cabeçalho é: receita metade usa PARÂMETROS dá TIPO exige CONDIÇÃO << ... >> (cada parte é opcional, mas vem nessa ordem)
+Erro sintático na linha 2: a ordem do cabeçalho é: receita metade usa PARÂMETROS dá TIPO exige CONDIÇÃO garante CONDIÇÃO << ... >> (cada parte é opcional, mas vem nessa ordem)

@@ -1,922 +1,1057 @@
-"""FASE 3: análise semântica (regras S1 a S27 de docs/regras.md).
+"""Quipo — análise semântica.
 
-Percorre a árvore sintática em duas passadas (livro, seções 2.7, 6.3 e 6.5):
-
-  1ª passada, em ordem: tipos com faixa, fichas, constantes globais e as
-     assinaturas de todas as receitas (por isso uma receita pode ser chamada
-     antes da linha em que é declarada);
-  2ª passada, em ordem: variáveis globais, sentenças do programa principal e
-     corpos das receitas.
-
-Além de verificar, a análise ANOTA a árvore para o gerador de código:
-cada expressão recebe .tipo e .const (o valor, se for expressão constante),
-cada nome recebe .simbolo e cada seletor (@, :) recebe o tipo sobre o qual age.
-Toda subexpressão com erro recebe o tipo ERRO, que não gera novas mensagens.
+Percorre a árvore sintática do ANTLR uma vez, de cima para baixo, e
+  * confere escopo, tipos e todas as regras da especificação que a gramática
+    não expressa;
+  * calcula as expressões estáticas (conceito do Ada) e acusa na compilação
+    estouro, divisão por zero e valores ou índices fora da faixa;
+  * anota os nós da árvore (ctx.t, ctx.est, ctx.sim, ...) para a geração de
+    código, que só roda se não houver erro.
 """
-from gerado.QuipoParser import QuipoParser as P
+import math
 
-import tipos as T
-from fase1_lexica import decodificar_texto
-from tabela_simbolos import Escopo, Simbolo
-from tipos import ERRO, INTEIRO, LOGICO, REAL, TEXTO, VAZIO
+from antlr4 import ParserRuleContext
+from antlr4.tree.Tree import TerminalNode
 
-MAIOR_FILEIRA = 100_000_000
+from QuipoParser import QuipoParser as P
+from tipos import (ERRO, INT_MAX, INT_MIN, INTEIRO, LOGICO, REAL, TEXTO, Faixa, Ficha, Fileira, Receita,
+                   Simbolo, base, eh_escalar, eh_numerico, mesmo_tipo, normaliza, valor_texto)
 
 NATIVAS = {
-    'mostre', 'exiba', 'pegue_inteiro', 'pegue_real', 'pegue_texto', 'acabou',
-    'soma_de', 'produto_de', 'maior_de', 'menor_de', 'media_de',
-    'tamanho', 'primeiro_indice', 'ultimo_indice', 'comprimento',
-    'raiz', 'absoluto', 'inteiro_de',
+    "mostre", "exiba", "pegue_inteiro", "pegue_real", "pegue_texto", "acabou",
+    "soma_de", "produto_de", "maior_de", "menor_de", "media_de",
+    "tamanho", "primeiro_indice", "ultimo_indice", "raiz", "absoluto", "inteiro_de", "arredonde",
 }
-REDUCOES = ('soma_de', 'produto_de', 'maior_de', 'menor_de', 'media_de')
-ARTIGO = {'receita': 'uma receita', 'ficha': 'uma ficha', 'tipo': 'um tipo'}
+REDUCOES = {"soma_de", "produto_de", "maior_de", "menor_de", "media_de"}
 
 
-class AnalisadorSemantico:
+class ErroEstatico(Exception):
+    pass
+
+
+# ---------------------------------------------------------------- utilidades da árvore
+
+def regras(ctx):
+    return [c for c in (ctx.children or []) if isinstance(c, ParserRuleContext)]
+
+
+def tokens(ctx):
+    return [c.symbol for c in (ctx.children or []) if isinstance(c, TerminalNode)]
+
+
+def depois_de(ctx, tipo_token):
+    """O nó que vem logo depois do token dado (ex.: a expressão após 'exige')."""
+    filhos = ctx.children or []
+    for i, c in enumerate(filhos):
+        if isinstance(c, TerminalNode) and c.symbol.type == tipo_token:
+            return filhos[i + 1] if i + 1 < len(filhos) else None
+    return None
+
+
+def tem_token(ctx, tipo_token):
+    return any(t.type == tipo_token for t in tokens(ctx))
+
+
+def posfixa_sozinha(expr):
+    """Se a expressão é só uma posfixa (nome com seletores), devolve-a; senão None."""
+    c = expr
+    while not isinstance(c, P.PosfixaContext):
+        filhos = regras(c)
+        if len(filhos) != 1 or tokens(c):
+            return None
+        c = filhos[0]
+    return c
+
+
+def texto_literal(tok_texto):
+    s = tok_texto[1:-1]
+    out, i = [], 0
+    while i < len(s):
+        if s[i] == "\\":
+            out.append({"n": "\n", "t": "\t", '"': '"', "\\": "\\"}[s[i + 1]])
+            i += 2
+        else:
+            out.append(s[i])
+            i += 1
+    return "".join(out)
+
+
+# ---------------------------------------------------------------- aritmética estática
+
+def confere_int(v):
+    if v < INT_MIN or v > INT_MAX:
+        raise ErroEstatico("estouro de inteiro")
+    return v
+
+
+def quociente(a, b):
+    if b == 0:
+        raise ErroEstatico("divisão por zero")
+    q = abs(a) // abs(b)
+    return confere_int(q if (a >= 0) == (b > 0) else -q)
+
+
+def resto(a, b):
+    if b == 0:
+        raise ErroEstatico("divisão por zero")
+    return a - b * (abs(a) // abs(b) * (1 if (a >= 0) == (b > 0) else -1))
+
+
+def potencia(a, b, inteiro):
+    if inteiro:
+        if b < 0:
+            raise ErroEstatico("expoente inteiro negativo")
+        if abs(a) >= 2 and b > 32:
+            raise ErroEstatico("estouro de inteiro")
+        return confere_int(a ** b)
+    a, b = float(a), float(b)
+    if a < 0 and b != math.floor(b):
+        raise ErroEstatico("potência real inválida")
+    if a == 0 and b < 0:
+        raise ErroEstatico("divisão por zero")
+    return math.pow(a, b)
+
+
+# ---------------------------------------------------------------- analisador
+
+class Analisador:
     def __init__(self):
-        self.erros = []                        # (linha, mensagem)
-        self.global_ = Escopo(global_=True)
-        self.escopo = self.global_
-        self.ordem_atual = 0                   # item do arquivo sendo analisado
-        self.receita_atual = None
-        self.devolvas = 0                      # 'devolva' encontrados na receita atual
-        self.lacos = 0                         # profundidade de laços (para 'basta')
-        self.globais_futuras = {}              # nome -> linha (mensagens mais claras)
+        self.erros = []
+        self.escopos = [{}]           # escopos[0] é o global
+        self.tipos = {}               # tipos com faixa e fichas
+        self.receita = None           # receita em análise
+        self.lacos = 0                # profundidade de laços (para basta)
+        self.em_garante = False
+        self.receitas_futuras = set()
 
-    # =================================================================== programa
-    def analisar(self, arvore):
-        """Executa as duas passadas e devolve a lista (linha, mensagem) ordenada."""
-        itens = arvore.item()
-        for item in itens:
-            d = item.sentenca() and item.sentenca().declaracao()
-            if d:
-                self.globais_futuras.setdefault(d.ID().getText(), d.start.line)
-        for i, item in enumerate(itens, 1):                  # 1ª passada
-            self.ordem_atual = i
-            if item.declTipo():
-                self.decl_tipo(item.declTipo(), i)
-            elif item.declFicha():
-                self.decl_ficha(item.declFicha(), i)
-            elif item.declReceita():
-                self.assinatura(item.declReceita(), i)
-            elif self._eh_constante(item):
-                self.declaracao(item.sentenca().declaracao(), ordem=i)
-        for i, item in enumerate(itens, 1):                  # 2ª passada
-            self.ordem_atual = i
-            if item.declReceita():
-                self.corpo_receita(item.declReceita())
-            elif item.sentenca() and not self._eh_constante(item):
-                self.sentenca(item.sentenca(), ordem=i)
-        self.erros.sort(key=lambda e: e[0])
-        return self.erros
+    # ------------------------------------------------------------ erros
 
-    @staticmethod
-    def _eh_constante(item):
-        d = item.sentenca() and item.sentenca().declaracao()
-        return bool(d) and d.FIXO() is not None
+    def erro(self, linha, msg):
+        self.erros.append((linha, f"Erro semântico na linha {linha}: {msg}"))
 
-    def erro(self, tok_ou_linha, msg):
-        linha = tok_ou_linha if isinstance(tok_ou_linha, int) else tok_ou_linha.line
-        self.erros.append((linha, msg))
+    # ------------------------------------------------------------ escopo
 
-    # ======================================================= nomes e escopos
-    def buscar(self, nome):
-        """Regra S1: procura o nome do escopo atual até o global. Uma global só é
-        visível a partir da sua linha (campo 'ordem')."""
-        e = self.escopo
-        while e is not None:
-            s = e.tabela.get(nome)
-            if s is not None:
-                if e.global_ and s.categoria in ('var', 'const', 'ficha', 'tipo') \
-                        and s.ordem >= self.ordem_atual:
-                    return None
-                return s
-            e = e.anterior
+    def procura(self, nome):
+        n = normaliza(nome)
+        for esc in reversed(self.escopos):
+            if n in esc:
+                return esc[n]
         return None
 
-    def declarar(self, simb, tok):
-        """Regras S2, S3 e S4: registra o nome no escopo atual, se for permitido."""
-        nome = simb.nome
-        if nome in NATIVAS:                                              # S2
-            self.erro(tok, f"'{nome}' é uma função nativa e não pode ser redeclarada")
-            if simb.categoria != 'receita':      # registra assim mesmo: evita cascata
-                simb.tipo = ERRO
-            self.escopo.tabela.setdefault(nome, simb)
+    def declara(self, sim, linha):
+        n = normaliza(sim.nome)
+        if n in NATIVAS:
+            self.erro(linha, f"'{sim.nome}' é nome de função nativa e não pode ser declarado")
             return False
-        if self.escopo.global_:                                          # S3
-            if nome in self.global_.tabela:
-                outro = self.global_.tabela[nome]
-                if outro.linha > tok.line:       # o outro foi registrado na 1ª passada
-                    self.erro(outro.linha, f"'{nome}' já foi declarado na linha {tok.line}")
-                else:
-                    self.erro(tok, f"'{nome}' já foi declarado na linha {outro.linha}")
+        if len(self.escopos) == 1:
+            if n in self.escopos[0]:
+                self.erro(linha, f"'{sim.nome}' já foi declarado na linha {self.escopos[0][n].linha}")
                 return False
-            simb.global_ = True
-        else:                                                            # S4
-            e = self.escopo
-            while e is not None and not e.global_:
-                if nome in e.tabela:
-                    self.erro(tok, f"'{nome}' já foi declarado neste trecho "
-                                   f"(linha {e.tabela[nome].linha})")
+        else:
+            for esc in self.escopos[1:]:
+                if n in esc:
+                    self.erro(linha, f"'{sim.nome}' já foi declarado na linha {esc[n].linha}; "
+                                     "uma local não pode repetir outra local ou parâmetro visível")
                     return False
-                e = e.anterior
-            g = self.global_.tabela.get(nome)
-            if g is not None and g.categoria in ARTIGO:
-                self.erro(tok, f"'{nome}' já é o nome de {ARTIGO[g.categoria]}")
-                return False
-        self.escopo.tabela[nome] = simb
+        sim.glob = len(self.escopos) == 1 and not isinstance(sim, Receita)
+        self.escopos[-1][n] = sim
         return True
 
-    def entrar(self):
-        self.escopo = Escopo(self.escopo)
+    # ------------------------------------------------------------ programa
 
-    def sair(self):
-        self.escopo = self.escopo.anterior
-
-    def nao_declarado(self, nome):
-        linha = self.globais_futuras.get(nome)
-        if linha is not None:
-            if self.receita_atual is not None:
-                return (f"'{nome}' só é declarada na linha {linha}; uma receita só enxerga as "
-                        f"globais declaradas antes dela")
-            return f"'{nome}' é usado antes de ser declarado (linha {linha})"
-        return f"'{nome}' não foi declarado"
-
-    def usar_nome(self, tok):
-        """Uso de um nome como valor numa expressão (precisa ser variável ou constante)."""
-        s = self.buscar(tok.text)
-        if s is None:
-            if tok.text in NATIVAS:
-                self.erro(tok, f"'{tok.text}' é uma função nativa: chame-a com {tok.text}[...]")
+    def programa(self, ctx):
+        for item in ctx.item():
+            r = item.declReceita()
+            if r is not None:
+                self.receitas_futuras.add(normaliza(r.ID().getText()))
+        for item in ctx.item():
+            filho = regras(item)[0]
+            if isinstance(filho, P.DeclTipoContext):
+                self.decl_tipo(filho)
+            elif isinstance(filho, P.DeclFichaContext):
+                self.decl_ficha(filho)
+            elif isinstance(filho, P.DeclReceitaContext):
+                self.decl_receita(filho)
             else:
-                self.erro(tok, self.nao_declarado(tok.text))
-            return None
-        if s.categoria == 'receita':
-            self.erro(tok, f"'{tok.text}' é uma receita: chame-a com {tok.text}[...]")
-            return None
-        if s.categoria in ('ficha', 'tipo'):
-            self.erro(tok, f"'{tok.text}' é um tipo, não um valor")
-            return None
-        return s
+                self.sentenca(filho)
 
-    # ============================================================ ITEM I: tipos
-    def tipo_basico(self, ctx):
-        if ctx.T_INTEIRO(): return INTEIRO
-        if ctx.T_REAL(): return REAL
-        if ctx.T_TEXTO(): return TEXTO
-        return LOGICO
+    # ------------------------------------------------------------ tipos
 
-    def tipo_nomeado(self, tok, permitidos):
-        """Nome de uma ficha ou de um tipo com faixa usado como tipo."""
-        s = self.buscar(tok.text)
-        if s is None or s.categoria not in ('ficha', 'tipo'):
-            g = self.global_.tabela.get(tok.text)
-            if s is None and g is not None and g.categoria in ('ficha', 'tipo'):
-                self.erro(tok, f"o tipo '{tok.text}' é usado antes de ser declarado")
-            else:
-                self.erro(tok, f"tipo '{tok.text}' não declarado")
+    def estatico(self, expr, msg_contexto, esperado=INTEIRO):
+        """Analisa uma expressão que precisa ser estática do tipo esperado."""
+        t = self.expr(expr)
+        if t is ERRO:
+            return None
+        if expr.est is None:
+            self.erro(expr.start.line, f"{msg_contexto} precisa ser estático (literais, constantes e contas)")
+            return None
+        if esperado is INTEIRO and base(t) is not INTEIRO:
+            self.erro(expr.start.line, f"{msg_contexto} precisa ser inteiro")
+            return None
+        if esperado is REAL:
+            if not eh_numerico(t):
+                self.erro(expr.start.line, f"{msg_contexto} precisa ser numérico")
+                return None
+            return float(expr.est)
+        return expr.est
+
+    def decl_tipo(self, ctx):
+        nome = ctx.ID().getText()
+        linha = ctx.start.line
+        b = INTEIRO if ctx.INTEIRO() is not None else REAL
+        lo = self.estatico(ctx.expr(0), "o limite do tipo", b)
+        hi = self.estatico(ctx.expr(1), "o limite do tipo", b)
+        if lo is not None and hi is not None and lo > hi:
+            self.erro(linha, f"faixa vazia: {valor_texto(lo)} é maior que {valor_texto(hi)}")
+        self.registra_tipo(nome, Faixa(nome, b, lo if lo is not None else 0, hi if hi is not None else 0), linha)
+
+    def registra_tipo(self, nome, t, linha):
+        n = normaliza(nome)
+        if n in self.tipos:
+            self.erro(linha, f"o tipo '{nome}' já foi declarado")
+        self.tipos[n] = t
+        return t
+
+    def tipo_base(self, ctx):
+        if ctx.INTEIRO():
+            return INTEIRO
+        if ctx.REAL():
+            return REAL
+        if ctx.TEXTO_KW():
+            return TEXTO
+        if ctx.LOGICO():
+            return LOGICO
+        nome = ctx.ID().getText()
+        t = self.tipos.get(normaliza(nome))
+        if t is None:
+            self.erro(ctx.start.line, f"o tipo '{nome}' não foi declarado")
             return ERRO
-        if s.categoria not in permitidos:
-            return None
-        return s.tipo
+        return t
 
     def tipo(self, ctx):
-        """tipo básico | fileira A até B de T | nome de ficha ou de tipo com faixa."""
-        if ctx.tipoBasico():
-            return self.tipo_basico(ctx.tipoBasico())
-        if ctx.FILEIRA():
-            return self.tipo_fileira(ctx)
-        return self.tipo_nomeado(ctx.ID().getSymbol(), ('ficha', 'tipo'))
-
-    def tipo_fileira(self, ctx):
-        """Regra S7: fileira A até B de T, com A e B inteiros constantes e A <= B."""
-        lo, hi = (self.limite_de_fileira(l) for l in ctx.limite())
-        el = ctx.tipoElem()
-        if el.tipoBasico():
-            elem = self.tipo_basico(el.tipoBasico())
-        else:
-            elem = self.tipo_nomeado(el.ID().getSymbol(), ('ficha', 'tipo'))
+        if isinstance(ctx, P.TipoSimplesContext):
+            return self.tipo_base(ctx.tipoBase())
+        lo = self.estatico(ctx.expr(0), "o limite da fileira")
+        hi = self.estatico(ctx.expr(1), "o limite da fileira")
+        elem = self.tipo_base(ctx.tipoBase())
         if lo is None or hi is None or elem is ERRO:
             return ERRO
         if lo > hi:
-            self.erro(ctx.start, f"faixa de fileira vazia: {lo} até {hi} "
-                                 f"(o início precisa ser menor ou igual ao fim)")
+            self.erro(ctx.start.line, f"faixa da fileira vazia: {lo} é maior que {hi}")
             return ERRO
-        if hi - lo + 1 > MAIOR_FILEIRA:
-            self.erro(ctx.start, f"fileira grande demais ({hi - lo + 1} posições; o máximo "
-                                 f"é {MAIOR_FILEIRA})")
-            return ERRO
-        return T.Fileira(lo, hi, elem)
+        return Fileira(elem, lo, hi)
 
-    def limite_de_fileira(self, ctx):
-        if ctx.ID():
-            tok = ctx.ID().getSymbol()
-            s = self.buscar(tok.text)
-            if s is None or s.categoria != 'const':
-                self.erro(tok, f"o limite '{tok.text}' precisa ser uma constante "
-                               f"declarada com 'fixo em'")
-                return None
-            if s.tipo is not INTEIRO:
-                self.erro(tok, f"o limite '{tok.text}' precisa ser uma constante inteira")
-                return None
-            return s.valor
-        return (-1 if ctx.MENOS() else 1) * int(ctx.INT_LIT().getText())
-
-    def decl_tipo(self, ctx, ordem):
-        """Regra S9: tipo Nome é inteiro|real de A até B."""
-        tok = ctx.ID().getSymbol()
-        base = INTEIRO if ctx.tipoNumerico().T_INTEIRO() else REAL
-        lo, hi = (self.limite_de_tipo(l, base) for l in ctx.limiteNum())
-        if lo is not None and hi is not None and lo > hi:
-            self.erro(ctx.start, f"faixa vazia no tipo '{tok.text}': {lo} até {hi}")
-            lo = None
-        tipo = T.Faixa(tok.text, base, lo, hi) if None not in (lo, hi) else ERRO
-        self.declarar(Simbolo(tok.text, 'tipo', tipo, tok.line, ordem), tok)
-
-    def limite_de_tipo(self, ctx, base):
-        """Limite literal ou constante; num tipo real, limite inteiro vira real."""
-        if ctx.ID():
-            s = self.buscar(ctx.ID().getText())
-            if s is None or s.categoria != 'const' or not T.numerico(s.tipo):
-                self.erro(ctx.start, f"o limite '{ctx.ID().getText()}' precisa ser uma "
-                                     f"constante numérica declarada com 'fixo em'")
-                return None
-            if base is INTEIRO and s.tipo is REAL:
-                self.erro(ctx.start, "um tipo inteiro não aceita limite real")
-                return None
-            return float(s.valor) + 0.0 if base is REAL else s.valor
-        sinal = -1 if ctx.MENOS() else 1
-        if ctx.REAL_LIT():
-            if base is INTEIRO:
-                self.erro(ctx.start, "um tipo inteiro não aceita limite real")
-                return None
-            return sinal * float(ctx.REAL_LIT().getText()) + 0.0      # + 0.0 tira o -0.0
-        v = sinal * int(ctx.INT_LIT().getText())
-        return float(v) + 0.0 if base is REAL else v
-
-    def decl_ficha(self, ctx, ordem):
-        """Regra S8: campos distintos, de tipo básico, com faixa ou fileira deles."""
-        tok = ctx.ID().getSymbol()
-        ficha = T.Ficha(tok.text)
-        for c in ctx.campo():
-            ct = c.ID().getSymbol()
-            t = self.tipo(c.tipo()) or ERRO
-            if isinstance(t, T.Ficha):
-                self.erro(ct, "uma ficha não pode ter campo do tipo ficha")
+    def decl_ficha(self, ctx):
+        nome = ctx.ID().getText()
+        f = Ficha(nome)
+        for i, campo in enumerate(ctx.campo()):
+            cn = campo.ID().getText()
+            t = self.tipo(campo.tipo())
+            linha = campo.start.line
+            if isinstance(t, Ficha) or (isinstance(t, Fileira) and isinstance(t.elem, Ficha)):
+                self.erro(linha, "não há ficha dentro de ficha")
                 t = ERRO
-            elif isinstance(t, T.Fileira) and isinstance(t.elemento, T.Ficha):
-                self.erro(ct, "um campo de ficha não pode ser fileira de fichas")
-                t = ERRO
-            if ct.text in NATIVAS:
-                self.erro(ct, f"'{ct.text}' é uma função nativa e não pode ser nome de campo")
-                continue
-            if ct.text in ficha.campos:
-                self.erro(ct, f"campo '{ct.text}' repetido na ficha '{tok.text}'")
-                continue
-            ficha.campos[ct.text] = t
-        self.declarar(Simbolo(tok.text, 'ficha', ficha, tok.line, ordem), tok)
-        ctx.ficha = ficha
+            if normaliza(cn) in f.campos:
+                self.erro(linha, f"o campo '{cn}' aparece duas vezes na ficha '{nome}'")
+            f.campos[normaliza(cn)] = (cn, t, i)
+        ctx.ficha = self.registra_tipo(nome, f, ctx.start.line)
 
-    # ===================================================== declaração (I e V)
-    def declaracao(self, ctx, ordem=None):
-        """Regras S5 e S6: 'nome é T', 'nome é T vale expr' ou 'nome é T fixo em literal'."""
-        tok = ctx.ID().getSymbol()
-        t = self.tipo(ctx.tipo()) or ERRO
-        if ctx.FIXO():                                                   # S5
-            lt, valor = self.literal(ctx.literal())
-            if t is not ERRO and not isinstance(t, T.Basico):
-                self.erro(tok, "uma constante precisa ser de tipo básico")
-                t = ERRO
-            elif t is not ERRO and not T.atribuivel(t, lt):
-                self.erro(ctx.literal().start, f"a constante '{tok.text}' é {t}, mas o valor é {lt}")
-            if t is REAL and isinstance(valor, int):
-                valor = float(valor)
-            simb = Simbolo(tok.text, 'const', t, tok.line, ordem or 0, valor)
-        else:
-            if ctx.VALE():                                               # S6
-                te = self.expr(ctx.expr())
-                if t is not ERRO and not t.escalar:
-                    self.erro(ctx.VALE().getSymbol(), "'vale' só pode ser usado com tipo básico "
-                              "ou tipo com faixa")
-                else:
-                    self.armazenar(t, ctx.expr(), te, f"'{tok.text}'")
-            simb = Simbolo(tok.text, 'var', t, tok.line, ordem or 0)
-        if self.declarar(simb, tok):
-            ctx.simbolo = simb
+    # ------------------------------------------------------------ receitas
 
-    def literal(self, ctx):
-        if ctx.TEXTO_LIT():
-            return TEXTO, decodificar_texto(ctx.TEXTO_LIT().getText())
-        if ctx.VERDADE():
-            return LOGICO, True
-        if ctx.MENTIRA():
-            return LOGICO, False
-        sinal = -1 if ctx.MENOS() else 1
-        if ctx.INT_LIT():
-            return INTEIRO, sinal * int(ctx.INT_LIT().getText())
-        return REAL, sinal * float(ctx.REAL_LIT().getText())
-
-    def armazenar(self, destino, expr_ctx, te, descricao):
-        """Regras S10, S11 e S12: um valor do tipo 'te' pode ser guardado em 'destino'?
-        Se o destino tem faixa e o valor é constante, a faixa é verificada aqui."""
-        if destino is ERRO or te is ERRO:
-            return
-        if not T.atribuivel(destino, te):
-            self.erro(expr_ctx.start, f"{descricao} é {destino}, mas o valor é {te}")
-            return
-        if isinstance(destino, T.Faixa):
-            c = getattr(expr_ctx, 'const', None)
-            if c is not None and not (destino.lo <= c <= destino.hi):
-                self.erro(expr_ctx.start, f"o valor {c} está fora da faixa {destino.lo} até "
-                                          f"{destino.hi} do tipo '{destino.nome}'")
-
-    # ========================================================= ITEM V: receitas
-    def assinatura(self, ctx, ordem):
-        """Regra S22 (1ª passada): registra parâmetros e tipo de retorno da receita."""
-        tok = ctx.ID().getSymbol()
-        params, vistos = [], set()
+    def decl_receita(self, ctx):
+        nome = ctx.ID().getText()
+        linha = ctx.start.line
+        rec = Receita(nome, linha)
+        ctx.rec = rec
+        self.escopos.append({})
         for p in ctx.param():
-            pt = p.ID().getSymbol()
-            t = self.tipo(p.tipo()) or ERRO
-            if pt.text in vistos:
-                self.erro(pt, f"parâmetro '{pt.text}' repetido")
-            vistos.add(pt.text)
-            params.append((pt.text, t, pt))
-        retorno = VAZIO
-        if ctx.tipoRetorno():
-            tr = ctx.tipoRetorno()
-            if tr.tipoBasico():
-                retorno = self.tipo_basico(tr.tipoBasico())
+            pn = p.ID().getText()
+            if p.FILEIRA() is not None:
+                elem = self.tipo_base(p.tipoBase())
+                t = ERRO if elem is ERRO else Fileira(elem)
             else:
-                retorno = self.tipo_nomeado(tr.ID().getSymbol(), ('tipo',))
-                if retorno is None:
-                    self.erro(tr.start, "uma receita só devolve tipo básico ou tipo com faixa")
-                    retorno = ERRO
-        simb = Simbolo(tok.text, 'receita', T.Receita([(n, t) for n, t, _ in params], retorno),
-                       tok.line, ordem)
-        simb.tem_exige = ctx.EXIGE() is not None
-        ctx.simbolo = simb
-        ctx.params_brutos = params
-        self.declarar(simb, tok)
+                t = self.tipo(p.tipo())
+            sim = Simbolo(pn, t, "param", p.start.line, muda=p.MUDA() is not None)
+            p.sim = sim
+            self.declara(sim, p.start.line)
+            rec.params.append(sim)
+        if ctx.tipoBase() is not None:
+            t = self.tipo_base(ctx.tipoBase())
+            if isinstance(t, Ficha):
+                self.erro(linha, "uma receita devolve tipo básico ou com faixa, não ficha")
+                t = ERRO
+            rec.retorno = t
+        # a receita fica visível (para recursão) antes do corpo
+        self.escopos.pop()
+        self.declara(rec, linha)
+        self.escopos.append({normaliza(s.nome): s for s in rec.params})
 
-    def corpo_receita(self, ctx):
-        """Regras S23 e S24 (2ª passada): parâmetros, exigência e corpo da receita."""
-        simb = ctx.simbolo
-        anterior = self.escopo
-        self.escopo = Escopo(self.global_)
-        self.receita_atual, self.devolvas, self.lacos = simb, 0, 0
-        ctx.params_simbolos = []
-        for nome, t, tok in ctx.params_brutos:
-            ps = Simbolo(nome, 'param', t, tok.line)
-            ps.por_referencia = isinstance(t, (T.Fileira, T.Ficha))
-            if nome in self.escopo.tabela:
-                continue
-            if self.declarar(ps, tok):
-                ctx.params_simbolos.append(ps)
-            else:                                # registra assim mesmo: evita cascata
-                ps.tipo = ERRO
-                self.escopo.tabela[nome] = ps
-        if ctx.EXIGE():                                                  # S23
-            t = self.expr(ctx.expr())
-            if t not in (LOGICO, ERRO):
-                self.erro(ctx.expr().start, f"a exigência de '{simb.nome}' precisa ser lógica, "
-                                            f"mas é {t}")
-        self.bloco(ctx.bloco(), novo_escopo=False)
-        if simb.tipo.retorno is not VAZIO and self.devolvas == 0:        # S24
-            self.erro(ctx.ID().getSymbol(), f"a receita '{simb.nome}' dá "
-                      f"{simb.tipo.retorno} mas não tem nenhum 'devolva'")
-        self.escopo = anterior
-        self.receita_atual = None
-        self.lacos = 0
+        anterior, lacos = self.receita, self.lacos
+        self.receita, self.lacos = rec, 0
+        exige = depois_de(ctx, P.EXIGE)
+        if exige is not None:
+            self.condicao(exige, "a exigência")
+        garante = depois_de(ctx, P.GARANTE)
+        if garante is not None:
+            if rec.retorno is None:
+                self.erro(linha, "garante só existe em receita com dá")
+            else:
+                self.em_garante = True
+                self.condicao(garante, "a garantia")
+                self.em_garante = False
+        self.bloco(ctx.bloco())
+        if rec.retorno is not None and not rec.tem_devolva:
+            self.erro(linha, f"a receita '{nome}' tem dá mas nenhum devolva")
+        self.receita, self.lacos = anterior, lacos
+        self.escopos.pop()
 
-    # ======================================================= ITEM IV: sentenças
-    def bloco(self, ctx, novo_escopo=True):
-        if novo_escopo:
-            self.entrar()
+    # ------------------------------------------------------------ sentenças
+
+    def bloco(self, ctx, extra=None):
+        self.escopos.append({})
+        if extra is not None:
+            sim, linha = extra
+            self.declara(sim, linha)
         for s in ctx.sentenca():
             self.sentenca(s)
-        if novo_escopo:
-            self.sair()
+        self.escopos.pop()
 
-    def sentenca(self, ctx, ordem=None):
-        """Despacha para s_<Regra> conforme o tipo da sentença."""
-        filho = ctx.getChild(0)
-        nome = type(filho).__name__[:-len('Context')]
-        if nome == 'Declaracao':
-            self.declaracao(filho, ordem)
-        else:
-            getattr(self, 's_' + nome)(filho)
+    def sentenca(self, ctx):
+        s = regras(ctx)[0]
+        metodo = {
+            P.DeclaracaoContext: self.declaracao,
+            P.AtribuicaoContext: self.atribuicao,
+            P.ChamadaContext: lambda c: self.chamada(c, em_expr=False),
+            P.CondicionalContext: self.condicional,
+            P.ConformeContext: self.conforme,
+            P.DuranteContext: self.durante,
+            P.ConteContext: self.conte,
+            P.InterrupcaoContext: self.interrupcao,
+            P.RetornoContext: self.retorno,
+        }[type(s)]
+        metodo(s)
 
-    def s_Atribuicao(self, ctx):
-        """Regra S11: alvo recebe expr."""
-        te = self.expr(ctx.expr())
-        alvo = ctx.alvo()
-        tok = alvo.ID().getSymbol()
-        s = self.buscar(tok.text)
-        alvo.simbolo = s
-        if s is None:
-            if tok.text in NATIVAS:
-                self.erro(tok, f"'{tok.text}' é uma função nativa e não pode receber valor")
+    def declaracao(self, ctx):
+        nome = ctx.ID().getText()
+        linha = ctx.start.line
+        t = self.tipo(ctx.tipo())
+        est = None
+        tipo_sim = "var"
+        init = ctx.expr()
+        if init is not None:
+            if not eh_escalar(t) and t is not ERRO:
+                self.erro(linha, "vale e fixo em só valem para tipo básico ou com faixa; "
+                                 "fileiras e fichas começam com o valor inicial de cada elemento")
+                self.expr(init)
+            elif ctx.FIXO() is not None:
+                tipo_sim = "const"
+                te = self.expr(init)
+                if te is not ERRO and init.est is None:
+                    self.erro(linha, "fixo em precisa de expressão estática (literais, constantes e contas)")
+                elif te is not ERRO and t is not ERRO:
+                    if self.compativel(t, te, init, linha):
+                        est = float(init.est) if base(t) is REAL else init.est
             else:
-                self.erro(tok, self.nao_declarado(tok.text))
-            return
-        if s.categoria == 'const':                                       # S5
-            self.erro(tok, f"'{tok.text}' é uma constante e não pode receber valor")
-            return
-        if s.categoria == 'conte':
-            self.erro(tok, f"'{tok.text}' é a variável do 'conte' e não pode receber valor")
-            return
-        if s.categoria not in ('var', 'param'):
-            self.erro(tok, f"'{tok.text}' é {ARTIGO[s.categoria]} e não pode receber valor")
-            return
-        t = self.seletores(s.tipo, alvo.seletor(), tok.text)
-        if t is ERRO:
-            return
-        if not t.escalar:
-            self.erro(tok, f"não é possível atribuir a '{alvo.getText()}' inteiro ({t}); "
-                           f"atribua elemento a elemento ou campo a campo")
-            return
-        alvo.tipo = t
-        self.armazenar(t, ctx.expr(), te, f"'{alvo.getText()}'")
+                te = self.expr(init)
+                self.compativel(t, te, init, linha)
+        sim = Simbolo(nome, t, tipo_sim, linha, est=est)
+        ctx.sim = sim
+        self.declara(sim, linha)
 
-    def s_Chamada(self, ctx):
-        self.chamada(ctx, em_expressao=False)
-
-    def s_Condicional(self, ctx):
-        """Regra S19: quando C << ... >> contrario ..."""
-        self.condicao(ctx.expr(), "'quando'")
-        for b in ctx.bloco():                    # bloco do 'quando' e do 'contrario'
-            self.bloco(b)
-        if ctx.condicional():
-            self.s_Condicional(ctx.condicional())
-
-    def condicao(self, ctx, onde):
-        t = self.expr(ctx)
-        if t not in (LOGICO, ERRO):
-            self.erro(ctx.start, f"a condição de {onde} precisa ser lógica, mas é {t}")
-
-    def s_Durante(self, ctx):
-        """Regra S19: durante C << ... >>"""
-        self.condicao(ctx.expr(), "'durante'")
-        self.lacos += 1
-        self.bloco(ctx.bloco())
-        self.lacos -= 1
-
-    def s_Conte(self, ctx):
-        """Regra S20: conte i em A até B pulando P << ... >>"""
-        for e in ctx.expr():
-            t = self.expr(e)
-            if t is not ERRO and not T.inteiro(t):
-                self.erro(e.start, f"os limites do 'conte' precisam ser inteiros, mas um é {t} "
-                                   f"(use inteiro_de)")
-        if ctx.PULANDO() and int(ctx.INT_LIT().getText()) == 0:
-            self.erro(ctx.INT_LIT().getSymbol(), "o passo do 'conte' não pode ser zero")
-        tok = ctx.ID().getSymbol()
-        self.entrar()
-        simb = Simbolo(tok.text, 'conte', INTEIRO, tok.line)
-        if not self.declarar(simb, tok):
-            self.escopo.tabela[tok.text] = simb      # registra assim mesmo: evita cascata
-        ctx.simbolo = simb
-        self.lacos += 1
-        self.bloco(ctx.bloco())
-        self.lacos -= 1
-        self.sair()
-
-    def s_Interrupcao(self, ctx):
-        """Regra S21: 'basta' só dentro de laço."""
-        if self.lacos == 0:
-            self.erro(ctx.start, "'basta' só pode ser usado dentro de 'durante' ou 'conte'")
-
-    def s_Retorno(self, ctx):
-        """Regra S24: devolva [expr]."""
-        r = self.receita_atual
-        ctx.receita = r
-        te = self.expr(ctx.expr()) if ctx.expr() else None
-        if r is None:
-            self.erro(ctx.start, "'devolva' só pode ser usado dentro de uma receita")
-            return
-        self.devolvas += 1
-        retorno = r.tipo.retorno
-        if retorno is VAZIO:
-            if ctx.expr():
-                self.erro(ctx.start, f"a receita '{r.nome}' não tem 'dá', então 'devolva' "
-                                     f"não pode ter valor")
-        elif not ctx.expr():
-            self.erro(ctx.start, f"a receita '{r.nome}' dá {retorno}: 'devolva' precisa de um valor")
+    def compativel(self, destino, origem, expr, linha, contexto=None):
+        """Confere se um valor do tipo origem pode ser guardado em destino."""
+        if destino is ERRO or origem is ERRO:
+            return False
+        if isinstance(destino, Fileira):
+            self.erro(linha, "fileiras não são atribuídas inteiras; copie posição por posição")
+            return False
+        if isinstance(destino, Ficha):
+            if origem is destino:
+                return True
+            self.erro(linha, f"esperada uma ficha '{destino.nome}', veio {self.desc(origem)}")
+            return False
+        bd, bo = base(destino), base(origem)
+        if not eh_escalar(origem):
+            self.erro(linha, f"esperado {self.desc(destino)}, veio {self.desc(origem)}")
+            return False
+        if bd is bo or (bd is REAL and bo is INTEIRO):
+            if isinstance(destino, Faixa) and expr is not None and expr.est is not None:
+                v = expr.est
+                if not (destino.lo <= v <= destino.hi):
+                    self.erro(linha, f"valor {valor_texto(float(v) if bd is REAL else v)} fora da faixa "
+                                     f"{valor_texto(destino.lo)} até {valor_texto(destino.hi)} do tipo '{destino.nome}'")
+                    return False
+            return True
+        if bd is INTEIRO and bo is REAL:
+            self.erro(linha, "um real não vira inteiro sozinho; use inteiro_de[...] ou arredonde[...]")
         else:
-            self.armazenar(retorno, ctx.expr(), te, f"o valor devolvido por '{r.nome}'")
-
-    # ================================================ acesso a fileira e ficha
-    def seletores(self, t, sels, nome):
-        """Regras S13 e S14: aplica v@i e r:campo em sequência; devolve o tipo final."""
-        caminho = nome
-        for sel in sels:
-            sel.tipo_base = t
-            if sel.ARROBA():
-                ti, c = self.indice(sel.indice())
-                if t is not ERRO and not isinstance(t, T.Fileira):
-                    self.erro(sel.start, f"'{caminho}' não é uma fileira (é {t})")
-                    t = ERRO
-                if ti is not ERRO and not T.inteiro(ti):
-                    self.erro(sel.indice().start, f"o índice de fileira precisa ser inteiro, "
-                                                  f"mas é {ti}")
-                    t = ERRO
-                if t is not ERRO:
-                    if c is not None and not (t.lo <= c <= t.hi):
-                        self.erro(sel.indice().start, f"índice {c} fora da faixa {t.lo} até "
-                                                      f"{t.hi} da fileira '{caminho}'")
-                    t = t.elemento
-            else:
-                campo = sel.ID().getSymbol()
-                if t is not ERRO and not isinstance(t, T.Ficha):
-                    self.erro(sel.start, f"'{caminho}' não é uma ficha (é {t})")
-                    t = ERRO
-                elif t is not ERRO and campo.text not in t.campos:
-                    self.erro(campo, f"a ficha '{t}' não tem o campo '{campo.text}'")
-                    t = ERRO
-                elif t is not ERRO:
-                    sel.indice_campo = t.indice(campo.text)
-                    t = t.campos[campo.text]
-            caminho += sel.getText()
-        return t
-
-    def indice(self, ctx):
-        """Índice de v@i: literal, nome ou (expressão). Devolve (tipo, valor constante)."""
-        if ctx.INT_LIT():
-            v = int(ctx.INT_LIT().getText()) * (-1 if ctx.MENOS() else 1)
-            ctx.const = v
-            return INTEIRO, v
-        if ctx.ID():
-            s = self.usar_nome(ctx.ID().getSymbol())
-            ctx.simbolo = s
-            if s is None:
-                ctx.const = None
-                return ERRO, None
-            ctx.const = s.valor if s.categoria == 'const' else None
-            return s.tipo, ctx.const
-        t = self.expr(ctx.expr())
-        ctx.const = ctx.expr().const
-        return t, ctx.const
+            self.erro(linha, f"esperado {self.desc(destino)}, veio {self.desc(origem)}")
+        return False
 
     @staticmethod
-    def lvalue(ctx):
-        """Se a expressão for só um nome (com @ e :), devolve o nó 'posfixa'."""
-        c = ctx
-        while True:
-            if isinstance(c, P.PosfixaContext):
-                return c if c.primaria().ID() is not None else None
-            if c.getChildCount() != 1:
-                return None
-            c = c.getChild(0)
-            if not hasattr(c, 'getChildCount'):
-                return None
+    def desc(t):
+        if isinstance(t, Faixa):
+            return f"'{t.nome}' ({t.base.nome})"
+        if isinstance(t, Ficha):
+            return f"a ficha '{t.nome}'"
+        if isinstance(t, Fileira):
+            return f"uma {t!r}"
+        return repr(t)
 
-    # ============================================== chamadas (itens III e V)
-    def chamada(self, ctx, em_expressao):
-        """Regras S25 e S26: chamada de receita ou de nativa, nome[argumentos]."""
-        tok = ctx.ID().getSymbol()
-        nome = tok.text
-        args = ctx.argumento()
-        tipos_args = [self.expr(a.expr()) for a in args]
-        ctx.nativa = nome if nome in NATIVAS else None
-        for a in args:
-            a.casas = int(a.INT_LIT().getText()) if a.COM() else None
-        if ctx.nativa:
-            t = self.nativa(ctx, nome, args, tipos_args)
-        else:
-            s = self.buscar(nome)
-            ctx.simbolo = s
-            if s is None:
-                self.erro(tok, f"a receita '{nome}' não foi declarada")
-                t = ERRO
-            elif s.categoria != 'receita':
-                if isinstance(s.tipo, T.Fileira):
-                    self.erro(tok, f"posição de fileira usa '@': escreva {nome}@índice")
-                else:
-                    self.erro(tok, f"'{nome}' não é uma receita")
-                t = ERRO
-            else:
-                t = self.argumentos_receita(s, ctx, args, tipos_args)
-        if em_expressao and t is VAZIO:                                  # S26
-            self.erro(tok, f"'{nome}' não devolve valor e não pode ser usada numa expressão")
-            t = ERRO
-        ctx.tipo = t
+    def atribuicao(self, ctx):
+        alvo = ctx.alvo()
+        linha = ctx.start.line
+        t = self.alvo(alvo)
+        te = self.expr(ctx.expr())
+        self.compativel(t, te, ctx.expr(), linha)
+
+    def alvo(self, ctx):
+        """Analisa o lado esquerdo do recebe e confere se ele pode ser alterado."""
+        nome = ctx.ID().getText()
+        linha = ctx.start.line
+        sim = self.procura(nome)
+        if sim is None:
+            self.erro(linha, f"'{nome}' não foi declarado")
+            return ERRO
+        ctx.sim = sim
+        if isinstance(sim, Receita):
+            self.erro(linha, f"'{nome}' é receita, não variável")
+            return ERRO
+        if not self.pode_alterar(sim, linha):
+            return ERRO
+        t = self.seletores(sim.tipo, ctx.seletor(), nome, linha, alvo=True)
+        ctx.t = t
         return t
 
-    def argumentos_receita(self, s, ctx, args, tipos_args):
-        """Regra S25: quantidade e tipo dos argumentos; fileira/ficha por referência."""
-        self.sem_casas(s.nome, args)
-        params = s.tipo.parametros
-        if len(args) != len(params):
-            self.erro(ctx.start, f"a receita '{s.nome}' espera {len(params)} argumento(s), "
-                                 f"mas recebeu {len(args)}")
-            return s.tipo.retorno
-        for i, ((pn, pt), a, ta) in enumerate(zip(params, args, tipos_args), 1):
-            if pt is ERRO or ta is ERRO:
-                continue
-            if isinstance(pt, (T.Fileira, T.Ficha)):
-                if self.lvalue(a.expr()) is None:
-                    self.erro(a.start, f"o argumento {i} de '{s.nome}' ({pn}) é passado por "
-                                       f"referência: precisa ser uma variável, posição ou campo")
-                elif not T.mesmo_tipo(pt, ta):
-                    self.erro(a.start, f"o argumento {i} de '{s.nome}' precisa ser {pt}, "
-                                       f"mas é {ta}")
+    def pode_alterar(self, sim, linha, como="não pode receber atribuição"):
+        if sim.tipo_sim == "const":
+            self.erro(linha, f"'{sim.nome}' é constante e {como}")
+            return False
+        if sim.tipo_sim == "conte":
+            self.erro(linha, f"'{sim.nome}' é a variável do conte e {como}; para mexer no contador use durante")
+            return False
+        if sim.tipo_sim == "param" and not sim.muda:
+            self.erro(linha, f"'{sim.nome}' é parâmetro só de leitura; declare-o com muda ou copie para uma local")
+            return False
+        return True
+
+    def condicao(self, expr, oque="a condição"):
+        t = self.expr(expr)
+        if t is not ERRO and base(t) is not LOGICO:
+            self.erro(expr.start.line, f"{oque} precisa ser lógica (um número não é verdadeiro nem falso)")
+
+    def condicional(self, ctx):
+        self.condicao(ctx.expr())
+        blocos = ctx.bloco()
+        self.bloco(blocos[0])
+        outro = ctx.condicional()
+        if outro is not None:
+            self.condicional(outro)
+        elif len(blocos) > 1:
+            self.bloco(blocos[1])
+
+    def durante(self, ctx):
+        self.condicao(ctx.expr())
+        self.lacos += 1
+        self.bloco(ctx.bloco())
+        self.lacos -= 1
+
+    def conte(self, ctx):
+        nome = ctx.ID().getText()
+        linha = ctx.start.line
+        exprs = ctx.expr()
+        for e in exprs[:2]:
+            t = self.expr(e)
+            if t is not ERRO and base(t) is not INTEIRO:
+                self.erro(e.start.line, "o início e o fim do conte precisam ser inteiros")
+        passo = 1
+        if len(exprs) == 3:
+            passo = self.estatico(exprs[2], "o passo (pulando)")
+            if passo == 0:
+                self.erro(linha, "o passo (pulando) não pode ser zero")
+            if passo is None or passo == 0:
+                passo = 1
+        ctx.passo = passo
+        a, b = exprs[0].est, exprs[1].est
+        if isinstance(a, int) and isinstance(b, int) and ((passo > 0 and a > b) or (passo < 0 and a < b)):
+            dica = "; para contar para trás use pulando -1" if passo > 0 else ""
+            self.erro(linha, f"este conte nunca executa ({a} até {b} com passo {passo}){dica}")
+        sim = Simbolo(nome, INTEIRO, "conte", linha)
+        ctx.sim = sim
+        self.lacos += 1
+        self.bloco(ctx.bloco(), extra=(sim, linha))
+        self.lacos -= 1
+
+    def conforme(self, ctx):
+        linha = ctx.start.line
+        t = self.expr(ctx.expr())
+        if t is not ERRO and base(t) is not INTEIRO:
+            self.erro(linha, "conforme escolhe por um valor inteiro")
+            t = ERRO
+        vistos = []           # (a, b, linha)
+        ctx.intervalos = []
+        for ramo in ctx.ramo():
+            ints = []
+            for op in ramo.opcao():
+                es = op.expr()
+                a = self.estatico(es[0], "o valor do sendo")
+                b = self.estatico(es[1], "o valor do sendo") if len(es) > 1 else a
+                if a is None or b is None:
+                    continue
+                if a > b:
+                    self.erro(op.start.line, f"faixa vazia no sendo: {a} até {b}")
+                    continue
+                if isinstance(t, Faixa) and (a < t.lo or b > t.hi):
+                    self.erro(op.start.line, f"o sendo {a}{'' if a == b else f' até {b}'} sai da faixa "
+                                             f"{t.lo} até {t.hi} do tipo '{t.nome}'")
+                for (x, y, ln) in vistos:
+                    if a <= y and x <= b:
+                        v = max(a, x)
+                        self.erro(op.start.line, f"o valor {v} já aparece no sendo da linha {ln}")
+                        break
+                vistos.append((a, b, op.start.line))
+                ints.append((a, b))
+            ramo.intervalos = ints
+            self.bloco(ramo.bloco())
+        if ctx.CONTRARIO() is not None:
+            self.bloco(ctx.bloco())
+        elif t is not ERRO:
+            cobre = False
+            if isinstance(t, Faixa):
+                prox = t.lo
+                for (a, b, _) in sorted(vistos):
+                    if a <= prox:
+                        prox = max(prox, b + 1)
+                cobre = prox > t.hi
+            if not cobre:
+                self.erro(linha, "conforme não cobre todos os valores; acrescente contrario")
+
+    def interrupcao(self, ctx):
+        if self.lacos == 0:
+            self.erro(ctx.start.line, "basta só pode aparecer dentro de durante ou conte")
+        if ctx.expr() is not None:
+            self.condicao(ctx.expr())
+
+    def retorno(self, ctx):
+        linha = ctx.start.line
+        rec = self.receita
+        if rec is None:
+            self.erro(linha, "devolva só pode aparecer dentro de uma receita")
+            if ctx.expr() is not None:
+                self.expr(ctx.expr())
+            return
+        rec.tem_devolva = True
+        ctx.rec = rec
+        if rec.retorno is None:
+            if ctx.expr() is not None:
+                self.erro(linha, f"'{rec.nome}' é procedimento (sem dá); use devolva sozinho")
+                self.expr(ctx.expr())
+        elif ctx.expr() is None:
+            self.erro(linha, f"'{rec.nome}' dá {self.desc(rec.retorno)}; escreva devolva com um valor")
+        else:
+            te = self.expr(ctx.expr())
+            self.compativel(rec.retorno, te, ctx.expr(), linha)
+
+    # ------------------------------------------------------------ chamadas
+
+    def chamada(self, ctx, em_expr):
+        nome = ctx.ID().getText()
+        n = normaliza(nome)
+        linha = ctx.start.line
+        args = ctx.argumento()
+        ctx.nome = nome
+        if n in NATIVAS:
+            ctx.nativa = n
+            return self.nativa(ctx, n, args, em_expr, linha)
+        ctx.nativa = None
+        rec = self.procura(nome)
+        if rec is None:
+            for a in args:
+                self.argumento_solto(a)
+            if n in self.receitas_futuras:
+                self.erro(linha, f"'{nome}' é chamada antes de ser declarada")
             else:
-                self.armazenar(pt, a.expr(), ta, f"o parâmetro '{pn}' de '{s.nome}'")
-        return s.tipo.retorno
+                self.erro(linha, f"'{nome}' não foi declarada")
+            return ERRO
+        if not isinstance(rec, Receita):
+            for a in args:
+                self.argumento_solto(a)
+            dica = f"; posição de fileira usa @ ({nome}@1)" if isinstance(rec.tipo, Fileira) else ""
+            self.erro(linha, f"'{nome}' não é receita{dica}")
+            return ERRO
+        ctx.rec = rec
+        if em_expr and rec.retorno is None:
+            self.erro(linha, f"'{nome}' é procedimento (não tem dá) e não pode ser usado em expressão")
+        if len(args) != len(rec.params):
+            for a in args:
+                self.argumento_solto(a)
+            self.erro(linha, f"'{nome}' recebe {len(rec.params)} argumento(s), mas foram passados {len(args)}")
+            return rec.retorno or ERRO
+        for a, p in zip(args, rec.params):
+            self.argumento_receita(a, p, nome, linha)
+        return rec.retorno if rec.retorno is not None else ERRO
 
-    def sem_casas(self, nome, args):
-        for a in args:
-            if a.casas is not None:
-                self.erro(a.COM().getSymbol(), f"'com ... casas' só pode ser usado em mostre e "
-                                               f"exiba, não em '{nome}'")
+    def argumento_solto(self, arg, aceita_fatia=False):
+        """Analisa um argumento sem tipo esperado (ou de nativa). Devolve o tipo."""
+        if arg.COM() is not None:
+            self.erro(arg.start.line, "com N casas só existe nos argumentos de mostre e exiba")
+        e = arg.expr(0)
+        pf = posfixa_sozinha(e)
+        if pf is not None and aceita_fatia:
+            pf.fatia_ok = True
+        return self.expr(e)
 
-    def nativa(self, ctx, nome, args, tipos_args):
-        """Regra S27: argumentos e tipo do resultado de cada função nativa (item III)."""
-        tok = ctx.ID().getSymbol()
+    def argumento_receita(self, arg, p, nome_rec, linha):
+        e = arg.expr(0)
+        pf = posfixa_sozinha(e)
+        aceita_fatia = isinstance(p.tipo, Fileira) and not p.tipo.tem_faixa
+        t = self.argumento_solto(arg, aceita_fatia)
+        if t is ERRO or p.tipo is ERRO:
+            return
+        quem = f"'{p.nome}' de '{nome_rec}'"
+        if p.muda:
+            # muda: o argumento é uma variável, posição, campo ou fatia, de tipo idêntico
+            if pf is None or not pf.eh_lugar:
+                self.erro(linha, f"o argumento de {quem} (muda) precisa ser variável, posição, campo ou fatia")
+                return
+            if not self.pode_alterar(pf.sim, linha, "não pode ser passado a um parâmetro muda"):
+                return
+        if isinstance(p.tipo, Fileira):
+            if not isinstance(t, Fileira):
+                self.erro(linha, f"{quem} espera {self.desc(p.tipo)}, veio {self.desc(t)}")
+            elif not mesmo_tipo(p.tipo.elem, t.elem):
+                self.erro(linha, f"{quem} espera fileira de {p.tipo.elem!r}, veio fileira de {t.elem!r} "
+                                 "(o tipo do elemento precisa ser idêntico)")
+            elif p.tipo.tem_faixa and (getattr(pf, "eh_fatia", False) or (t.lo, t.hi) != (p.tipo.lo, p.tipo.hi)):
+                self.erro(linha, f"{quem} só aceita fileira {p.tipo.lo} até {p.tipo.hi}; "
+                                 "para aceitar qualquer faixa declare-o como fileira de " + repr(p.tipo.elem))
+            return
+        if isinstance(p.tipo, Ficha):
+            if t is not p.tipo:
+                self.erro(linha, f"{quem} espera a ficha '{p.tipo.nome}', veio {self.desc(t)}")
+            return
+        if p.muda:
+            if t is not p.tipo:
+                self.erro(linha, f"{quem} é muda e espera exatamente {self.desc(p.tipo)}, veio {self.desc(t)}")
+            return
+        self.compativel(p.tipo, t, e, linha)
 
-        def aridade(k):
+    def nativa(self, ctx, n, args, em_expr, linha):
+        if n in ("mostre", "exiba"):
+            if em_expr:
+                self.erro(linha, f"'{n}' não devolve valor e não pode ser usada em expressão")
+            ctx.casas = []
+            for a in args:
+                t = self.expr(a.expr(0))
+                casas = None
+                if a.COM() is not None:
+                    casas = self.estatico(a.expr(1), "o número de casas")
+                    if casas is not None and not 0 <= casas <= 10:
+                        self.erro(a.start.line, "o número de casas vai de 0 a 10")
+                    if t is not ERRO and not eh_numerico(t):
+                        self.erro(a.start.line, "com N casas só se aplica a valor numérico")
+                ctx.casas.append(casas)
+                if t is not ERRO and not eh_escalar(t):
+                    self.erro(a.start.line, f"'{n}' mostra valores básicos; fileiras e fichas não são mostradas inteiras")
+            return ERRO
+
+        def quantos(k):
             if len(args) != k:
-                self.erro(tok, f"'{nome}' espera {k} argumento(s), mas recebeu {len(args)}")
+                for a in args:
+                    self.argumento_solto(a, aceita_fatia=True)
+                self.erro(linha, f"'{n}' recebe {k} argumento(s), mas foram passados {len(args)}")
                 return False
             return True
 
-        if nome in ('mostre', 'exiba'):                                  # saída
-            for a, ta in zip(args, tipos_args):
-                if ta is ERRO:
-                    continue
-                if not ta.escalar:
-                    self.erro(a.start, f"'{nome}' só escreve valores básicos, não {ta}")
-                if a.casas is not None:
-                    if not T.numerico(ta):
-                        self.erro(a.COM().getSymbol(), f"'com ... casas' só se aplica a números, "
-                                                       f"não a {ta}")
-                    if a.casas > 10:
-                        self.erro(a.INT_LIT().getSymbol(), "o número de casas vai de 0 a 10")
-            return VAZIO
-        self.sem_casas(nome, args)
-        if nome in ('pegue_inteiro', 'pegue_real', 'pegue_texto', 'acabou'):   # entrada
-            aridade(0)
-            return {'pegue_inteiro': INTEIRO, 'pegue_real': REAL,
-                    'pegue_texto': TEXTO, 'acabou': LOGICO}[nome]
-        if not aridade(1):
+        if n in ("pegue_inteiro", "pegue_real", "pegue_texto", "acabou"):
+            if not quantos(0):
+                return ERRO
+            return {"pegue_inteiro": INTEIRO, "pegue_real": REAL, "pegue_texto": TEXTO, "acabou": LOGICO}[n]
+        if not quantos(1):
             return ERRO
-        ta, a = tipos_args[0], args[0]
-        if ta is ERRO:
+        t = self.argumento_solto(args[0], aceita_fatia=n in REDUCOES or n in ("tamanho", "primeiro_indice", "ultimo_indice"))
+        if t is ERRO:
             return ERRO
-        if nome in REDUCOES or nome in ('tamanho', 'primeiro_indice', 'ultimo_indice'):
-            if not isinstance(ta, T.Fileira):
-                self.erro(a.start, f"'{nome}' recebe uma fileira, mas recebeu {ta}")
+        if n in REDUCOES:
+            if not isinstance(t, Fileira) or not eh_numerico(t.elem):
+                self.erro(linha, f"'{n}' recebe uma fileira numérica (de inteiro, real ou tipo com faixa)")
                 return ERRO
-            if nome not in REDUCOES:                 # tamanho e índices: valor conhecido
-                ctx.valor_nativo = {'tamanho': ta.tamanho, 'primeiro_indice': ta.lo,
-                                    'ultimo_indice': ta.hi}[nome]
-                return INTEIRO
-            if self.lvalue(a.expr()) is None:
-                self.erro(a.start, f"'{nome}' recebe uma fileira (variável, posição ou campo), "
-                                   f"sem parênteses")
-                return ERRO
-            if not T.numerico(ta.elemento):
-                self.erro(a.start, f"'{nome}' só se aplica a fileira de números, não de "
-                                   f"{ta.elemento}")
-                return ERRO
-            return REAL if nome == 'media_de' else T.base(ta.elemento)
-        if nome == 'comprimento':
-            if T.base(ta) is not TEXTO:
-                self.erro(a.start, f"'comprimento' recebe um texto, mas recebeu {ta}")
+            return REAL if n == "media_de" else base(t.elem)
+        if n == "tamanho":
+            if not isinstance(t, Fileira) and base(t) is not TEXTO:
+                self.erro(linha, "'tamanho' recebe uma fileira ou um texto")
                 return ERRO
             return INTEIRO
-        if not T.numerico(ta):                       # raiz, absoluto, inteiro_de
-            self.erro(a.start, f"'{nome}' recebe um número, mas recebeu {ta}")
+        if n in ("primeiro_indice", "ultimo_indice"):
+            if not isinstance(t, Fileira):
+                self.erro(linha, f"'{n}' recebe uma fileira")
+                return ERRO
+            return INTEIRO
+        if not eh_escalar(t) or not eh_numerico(t):
+            self.erro(linha, f"'{n}' recebe um número")
             return ERRO
-        if nome == 'raiz':
+        if n == "raiz":
             return REAL
-        if nome == 'absoluto':
-            return T.base(ta)
-        return INTEIRO
+        if n == "absoluto":
+            return base(t)
+        return INTEIRO                       # inteiro_de, arredonde
 
-    # ===================================================== ITEM II: expressões
-    # Cada método x_<Regra> tipa um nível da escada de precedência da gramática
-    # e anota .tipo e .const no nó. Regras S15 a S18.
+    # ------------------------------------------------------------ expressões
+
     def expr(self, ctx):
-        t = getattr(self, 'x_' + type(ctx).__name__[:-len('Context')])(ctx)
-        ctx.tipo = t
-        if not hasattr(ctx, 'const'):
-            ctx.const = None
+        """Analisa qualquer nó de expressão; anota ctx.t e ctx.est e devolve o tipo."""
+        metodo = {
+            P.ExprContext: self.e_passa,
+            P.OuContext: self.e_logica,
+            P.EContext: self.e_logica,
+            P.NaoContext: self.e_nao,
+            P.IgualdadeContext: self.e_igualdade,
+            P.RelacionalContext: self.e_relacional,
+            P.AditivaContext: self.e_aritmetica,
+            P.MultContext: self.e_aritmetica,
+            P.UnariaContext: self.e_unaria,
+            P.PotenciaContext: self.e_potencia,
+            P.PosfixaContext: self.e_posfixa,
+            P.PrimariaContext: self.e_primaria,
+        }[type(ctx)]
+        ctx.est = None
+        t = metodo(ctx)
+        ctx.t = t
         return t
 
-    def _repassa(self, ctx, filho):
-        """Nível sem operador: o nó tem o tipo e o valor do único filho."""
+    def passa(self, ctx, filho):
         t = self.expr(filho)
-        ctx.const = filho.const
+        ctx.est = filho.est
         return t
 
-    def x_Expr(self, ctx):
-        return self._repassa(ctx, ctx.ou())
+    def e_passa(self, ctx):
+        return self.passa(ctx, regras(ctx)[0])
 
-    def x_Ou(self, ctx):
-        return self._logica(ctx, ctx.e(), '.ou.')
+    def e_logica(self, ctx):
+        ops = regras(ctx)
+        if len(ops) == 1:
+            return self.passa(ctx, ops[0])
+        nome = ".ou." if isinstance(ctx, P.OuContext) else ".e."
+        ok = True
+        for o in ops:
+            t = self.expr(o)
+            if t is ERRO:
+                ok = False
+            elif base(t) is not LOGICO:
+                self.erro(o.start.line, f"{nome} liga valores lógicos, não {self.desc(t)}")
+                ok = False
+        return LOGICO if ok else ERRO
 
-    def x_E(self, ctx):
-        return self._logica(ctx, ctx.nao(), '.e.')
-
-    def _logica(self, ctx, filhos, op):
-        """Regra S17: .e. e .ou. só com lógicos."""
-        if len(filhos) == 1:
-            return self._repassa(ctx, filhos[0])
-        resultado = LOGICO
-        for f in filhos:
-            t = self.expr(f)
-            if t is not ERRO and t is not LOGICO:
-                self.erro(f.start, f"o operador '{op}' exige valores lógicos, mas recebeu {t}")
-                resultado = ERRO
-            elif t is ERRO:
-                resultado = ERRO
-        return resultado
-
-    def x_Nao(self, ctx):
-        """Regra S17: .nao. só com lógico."""
-        if ctx.NAO() is None:
-            return self._repassa(ctx, ctx.igualdade())
+    def e_nao(self, ctx):
+        if ctx.OP_NAO() is None:
+            return self.passa(ctx, regras(ctx)[0])
         t = self.expr(ctx.nao())
         if t is ERRO:
             return ERRO
-        if t is not LOGICO:
-            self.erro(ctx.start, f"'.nao.' exige um valor lógico, mas recebeu {t}")
+        if base(t) is not LOGICO:
+            self.erro(ctx.start.line, f".não. nega um valor lógico, não {self.desc(t)}")
             return ERRO
         return LOGICO
 
-    def x_Igualdade(self, ctx):
-        """Regra S16: = e ~= entre valores do mesmo tipo básico."""
-        rs = ctx.relacional()
-        if len(rs) == 1:
-            return self._repassa(ctx, rs[0])
-        a, b = self.expr(rs[0]), self.expr(rs[1])
-        op = ctx.getChild(1).getSymbol()
+    def e_igualdade(self, ctx):
+        ops = regras(ctx)
+        if len(ops) == 1:
+            return self.passa(ctx, ops[0])
+        a, b = self.expr(ops[0]), self.expr(ops[1])
         if ERRO in (a, b):
             return ERRO
-        if not (a.escalar and b.escalar and
-                ((T.numerico(a) and T.numerico(b)) or T.base(a) is T.base(b))):
-            self.erro(op, f"'{op.text}' compara valores do mesmo tipo básico, "
-                          f"mas recebeu {a} e {b}")
+        if not eh_escalar(a) or not eh_escalar(b):
+            self.erro(ctx.start.line, "fileiras e fichas não são comparadas inteiras")
+            return ERRO
+        ba, bb = base(a), base(b)
+        if not (ba is bb or (eh_numerico(ba) and eh_numerico(bb))):
+            self.erro(ctx.start.line, f"não se compara {self.desc(a)} com {self.desc(b)}")
             return ERRO
         return LOGICO
 
-    def x_Relacional(self, ctx):
-        """Regra S16: < <= > >= entre números ou entre textos."""
-        ads = ctx.aditiva()
-        if len(ads) == 1:
-            return self._repassa(ctx, ads[0])
-        a, b = self.expr(ads[0]), self.expr(ads[1])
-        op = ctx.getChild(1).getSymbol()
+    def e_relacional(self, ctx):
+        ops = regras(ctx)
+        if len(ops) == 1:
+            return self.passa(ctx, ops[0])
+        a, b = self.expr(ops[0]), self.expr(ops[1])
         if ERRO in (a, b):
             return ERRO
-        if not ((T.numerico(a) and T.numerico(b)) or (a is TEXTO and b is TEXTO)):
-            self.erro(op, f"'{op.text}' compara números com números ou textos com textos, "
-                          f"mas recebeu {a} e {b}")
-            return ERRO
-        return LOGICO
+        ba, bb = base(a), base(b)
+        if eh_numerico(ba) and eh_numerico(bb) or (ba is TEXTO and bb is TEXTO):
+            return LOGICO
+        if LOGICO in (ba, bb):
+            self.erro(ctx.start.line, "valores lógicos não são ordenados; use = ou ~=")
+        else:
+            self.erro(ctx.start.line, f"não se ordena {self.desc(a)} com {self.desc(b)}")
+        return ERRO
 
-    def x_Aditiva(self, ctx):
-        return self._aritmetica(ctx, ctx.mult())
-
-    def x_Mult(self, ctx):
-        return self._aritmetica(ctx, ctx.unaria())
-
-    def _aritmetica(self, ctx, filhos):
-        """Regras S15 e S18: + - * / quociente resto, da esquerda para a direita,
-        calculando o valor quando os dois lados são constantes."""
-        t, c = self.expr(filhos[0]), filhos[0].const
-        for k in range(1, len(filhos)):
-            op = ctx.getChild(2 * k - 1).getSymbol()
-            f = filhos[k]
-            u, cu = self.expr(f), f.const
-            if ERRO in (t, u):
-                t, c = ERRO, None
+    def e_aritmetica(self, ctx):
+        ops = regras(ctx)
+        if len(ops) == 1:
+            return self.passa(ctx, ops[0])
+        sinais = tokens(ctx)
+        t = self.expr(ops[0])
+        est = ops[0].est
+        erro = t is ERRO
+        for sinal, o in zip(sinais, ops[1:]):
+            u = self.expr(o)
+            if erro or u is ERRO:
+                erro = True
                 continue
-            o = op.text
-            if o in ('quociente', 'resto'):
-                if not (T.inteiro(t) and T.inteiro(u)):
-                    self.erro(op, f"'{o}' exige dois inteiros, mas recebeu {t} e {u}")
-                    t, c = ERRO, None
+            bt, bu = base(t), base(u)
+            simbolo = sinal.text
+            if not (eh_numerico(bt) and eh_numerico(bu)):
+                if sinal.type == P.MAIS and TEXTO in (bt, bu):
+                    self.erro(sinal.line, "não existe concatenação de texto; use mostre[\"total: \", n]")
+                else:
+                    self.erro(sinal.line, f"'{simbolo}' é para números, não {self.desc(t if not eh_numerico(bt) else u)}")
+                erro = True
+                continue
+            if sinal.type in (P.QUOCIENTE, P.RESTO):
+                if bt is not INTEIRO or bu is not INTEIRO:
+                    self.erro(sinal.line, f"'{simbolo}' é só para inteiros; para reais use /")
+                    erro = True
                     continue
-                novo = INTEIRO
-            elif not (T.numerico(t) and T.numerico(u)):
-                self.erro(op, f"'{o}' exige números, mas recebeu {t} e {u}")
-                t, c = ERRO, None
-                continue
-            elif o == '/':
-                novo = REAL
+                r = INTEIRO
+            elif sinal.type == P.BARRA:
+                r = REAL
             else:
-                novo = INTEIRO if (T.inteiro(t) and T.inteiro(u)) else REAL
-            if o in ('/', 'quociente', 'resto') and cu == 0:
-                cu = None                    # S18: divisão por zero vira erro de execução
-            c = _calcula(o, c, cu, novo) if c is not None and cu is not None else None
-            t = novo
-        ctx.const = c
+                r = INTEIRO if (bt is INTEIRO and bu is INTEIRO) else REAL
+            if est is not None and o.est is not None:
+                try:
+                    est = self.calcula(sinal.type, est, o.est, r)
+                except ErroEstatico as ex:
+                    self.erro(sinal.line, f"{ex} (calculado na compilação)")
+                    erro = True
+                    continue
+            else:
+                est = None
+            t = r
+        if erro:
+            return ERRO
+        ctx.est = est
         return t
 
-    def x_Unaria(self, ctx):
-        """Regra S15: '-' unário só com número."""
+    @staticmethod
+    def calcula(op, a, b, r):
+        if op == P.MAIS:
+            v = a + b
+        elif op == P.MENOS:
+            v = a - b
+        elif op == P.VEZES:
+            v = a * b
+        elif op == P.BARRA:
+            if b == 0:
+                raise ErroEstatico("divisão por zero")
+            return float(a) / float(b)
+        elif op == P.QUOCIENTE:
+            return quociente(a, b)
+        else:
+            return resto(a, b)
+        return confere_int(v) if r is INTEIRO else float(v)
+
+    def e_unaria(self, ctx):
         if ctx.MENOS() is None:
-            return self._repassa(ctx, ctx.potencia())
-        t = self.expr(ctx.unaria())
+            return self.passa(ctx, regras(ctx)[0])
+        filho = ctx.unaria()
+        t = self.expr(filho)
         if t is ERRO:
             return ERRO
-        if not T.numerico(t):
-            self.erro(ctx.start, f"o '-' unário exige um número, mas recebeu {t}")
+        if not eh_numerico(t) or not eh_escalar(t):
+            self.erro(ctx.start.line, f"'-' troca o sinal de números, não de {self.desc(t)}")
             return ERRO
-        c = ctx.unaria().const
-        if c is not None:
-            ctx.const = _inteiro32(-c) if T.inteiro(t) else -c
-        return T.base(t)
-
-    def x_Potencia(self, ctx):
-        """Regras S15 e S18: base ^ expoente (expoente negativo inteiro: erro de execução)."""
-        b = self.expr(ctx.posfixa())
-        if ctx.POT() is None:
-            ctx.const = ctx.posfixa().const
-            return b
-        e = self.expr(ctx.unaria())
-        if ERRO in (b, e):
-            return ERRO
-        if not (T.numerico(b) and T.numerico(e)):
-            self.erro(ctx.POT().getSymbol(), f"'^' exige números, mas recebeu {b} e {e}")
-            return ERRO
-        cb, ce = ctx.posfixa().const, ctx.unaria().const
-        if T.inteiro(b) and T.inteiro(e):
-            if cb is not None and ce is not None and 0 <= ce <= 64:
-                ctx.const = _inteiro32(cb ** ce)
-            return INTEIRO
-        if cb is not None and ce is not None:
-            try:
-                ctx.const = float(cb) ** float(ce)
-                if isinstance(ctx.const, complex):
-                    ctx.const = None
-            except (OverflowError, ZeroDivisionError):
-                ctx.const = None
-        return REAL
-
-    def x_Posfixa(self, ctx):
-        """Primária seguida de @ e : (regra S14: só sobre variáveis)."""
-        prim = ctx.primaria()
-        t = self.expr(prim)
-        sels = ctx.seletor()
-        if not sels:
-            ctx.const = prim.const
-            return t
-        if prim.ID() is None:
-            self.erro(sels[0].start, "'@' e ':' só podem ser aplicados a variáveis")
-            return ERRO
-        return self.seletores(t, sels, prim.ID().getText())
-
-    def x_Primaria(self, ctx):
-        """Literais, chamada, nome ou (expressão)."""
-        if ctx.INT_LIT():
-            ctx.const = int(ctx.INT_LIT().getText())
-            return INTEIRO
-        if ctx.REAL_LIT():
-            ctx.const = float(ctx.REAL_LIT().getText())
-            return REAL
-        if ctx.TEXTO_LIT():
-            return TEXTO
-        if ctx.VERDADE() or ctx.MENTIRA():
-            ctx.const = ctx.VERDADE() is not None
-            return LOGICO
-        if ctx.chamada():
-            t = self.chamada(ctx.chamada(), em_expressao=True)
-            ctx.const = getattr(ctx.chamada(), 'const', None)
-            return t
-        if ctx.ID():
-            s = self.usar_nome(ctx.ID().getSymbol())
-            ctx.simbolo = s
-            if s is None:
+        if filho.est is not None:
+            v = -filho.est
+            if base(t) is INTEIRO and v < INT_MIN:
+                self.erro(ctx.start.line, "estouro de inteiro (calculado na compilação)")
                 return ERRO
-            if s.categoria == 'const':
-                ctx.const = s.valor
-            return s.tipo
-        return self._repassa(ctx, ctx.expr())
+            ctx.est = v
+        return base(t)
 
+    def e_potencia(self, ctx):
+        ops = regras(ctx)
+        if len(ops) == 1:
+            return self.passa(ctx, ops[0])
+        a, b = self.expr(ops[0]), self.expr(ops[1])
+        if ERRO in (a, b):
+            return ERRO
+        if not (eh_numerico(a) and eh_numerico(b) and eh_escalar(a) and eh_escalar(b)):
+            self.erro(ctx.start.line, "'^' é para números")
+            return ERRO
+        inteiro = base(a) is INTEIRO and base(b) is INTEIRO
+        if ops[0].est is not None and ops[1].est is not None:
+            try:
+                ctx.est = potencia(ops[0].est, ops[1].est, inteiro)
+            except ErroEstatico as ex:
+                self.erro(ctx.start.line, f"{ex} (calculado na compilação)")
+                return ERRO
+        return INTEIRO if inteiro else REAL
 
-# ===================================================== expressões constantes
-def _inteiro32(v):
-    """Ajusta um inteiro a 32 bits com sinal (como acontece na execução)."""
-    v &= 0xFFFFFFFF
-    return v - 2**32 if v >= 2**31 else v
+    # ------------------------------------------------------------ posfixa e seletores
 
+    def e_posfixa(self, ctx):
+        prim = ctx.primaria()
+        sels = ctx.seletor()
+        t = self.expr(prim)
+        ctx.eh_lugar = prim.ID() is not None
+        ctx.sim = getattr(prim, "sim", None)
+        if not sels:
+            ctx.est = prim.est
+            return t
+        if t is ERRO:
+            return ERRO
+        if prim.ID() is None:
+            self.erro(ctx.start.line, "posição e campo só se aplicam a nomes de fileira e ficha")
+            return ERRO
+        return self.seletores(t, sels, prim.ID().getText(), ctx.start.line, posfixa=ctx)
 
-def _quociente(a, b):
-    """Divisão inteira truncando em direção a zero."""
-    q = abs(a) // abs(b)
-    return q if (a >= 0) == (b >= 0) else -q
+    def seletores(self, t, sels, nome, linha, alvo=False, posfixa=None):
+        """Aplica uma sequência de @ e : a partir do tipo t; anota cada seletor."""
+        for i, s in enumerate(sels):
+            s.nome_base = nome
+            if t is ERRO:
+                return ERRO
+            if isinstance(s, P.CampoFichaContext):
+                if not isinstance(t, Ficha):
+                    self.erro(linha, f"'{nome}' não é ficha; ':' acessa campo de ficha")
+                    return ERRO
+                cn = s.ID().getText()
+                campo = t.campos.get(normaliza(cn))
+                if campo is None:
+                    self.erro(linha, f"a ficha '{t.nome}' não tem o campo '{cn}'")
+                    return ERRO
+                s.posicao = campo[2]
+                t = campo[1]
+                nome = f"{nome}:{cn}"
+                continue
+            if not isinstance(t, Fileira):
+                self.erro(linha, f"'{nome}' não é fileira; '@' acessa posição de fileira")
+                return ERRO
+            if isinstance(s, P.FatiaContext):
+                if alvo:
+                    self.erro(linha, "uma fatia não recebe atribuição; ela só aparece como argumento")
+                    return ERRO
+                if i != len(sels) - 1:
+                    self.erro(linha, "nada vem depois de uma fatia")
+                    return ERRO
+                if posfixa is None or not getattr(posfixa, "fatia_ok", False):
+                    self.erro(linha, "uma fatia só aparece como argumento de nativa ou de parâmetro 'fileira de T'")
+                    return ERRO
+                a, b = s.expr(0), s.expr(1)
+                ta, tb = self.expr(a), self.expr(b)
+                if ERRO in (ta, tb):
+                    return ERRO
+                if base(ta) is not INTEIRO or base(tb) is not INTEIRO:
+                    self.erro(linha, "os limites da fatia precisam ser inteiros")
+                    return ERRO
+                if a.est is not None and b.est is not None and t.tem_faixa:
+                    x, y = a.est, b.est
+                    ok = (x <= y and x >= t.lo and y <= t.hi) or (y == x - 1 and t.lo <= x <= t.hi + 1)
+                    if not ok:
+                        self.erro(linha, f"fatia {x} até {y} fora da faixa {t.lo} até {t.hi} da fileira '{nome}'")
+                        return ERRO
+                posfixa.eh_fatia = True
+                t = Fileira(t.elem)
+                continue
+            idx = self.indice(s, linha)
+            if idx is ERRO:
+                return ERRO
+            if s.est is not None and t.tem_faixa and not (t.lo <= s.est <= t.hi):
+                self.erro(linha, f"índice {s.est} fora da faixa {t.lo} até {t.hi} da fileira '{nome}'")
+                return ERRO
+            nome = f"{nome}@{s.getText()[1:]}"
+            t = t.elem
+        return t
 
+    def indice(self, s, linha):
+        """Tipo e valor estático do índice de um seletor @."""
+        s.est = None
+        if isinstance(s, (P.IndiceInteiroContext, P.IndiceInteiroNegativoContext)):
+            v = int(s.INT_LIT().getText())
+            v = -v if isinstance(s, P.IndiceInteiroNegativoContext) else v
+            if v < INT_MIN or v > INT_MAX:
+                self.erro(linha, "índice fora dos inteiros de 32 bits")
+                return ERRO
+            s.est = v
+            return INTEIRO
+        if isinstance(s, (P.IndiceNomeContext, P.IndiceNomeNegativoContext)):
+            nome = s.ID().getText()
+            sim = self.procura(nome)
+            if sim is None or isinstance(sim, Receita):
+                self.erro(linha, f"'{nome}' não foi declarado" if sim is None else f"'{nome}' é receita; chame com {nome}[...]")
+                return ERRO
+            s.sim = sim
+            if base(sim.tipo) is not INTEIRO:
+                self.erro(linha, "o índice de fileira precisa ser inteiro")
+                return ERRO
+            if sim.est is not None:
+                s.est = -sim.est if isinstance(s, P.IndiceNomeNegativoContext) else sim.est
+            return INTEIRO
+        e = s.expr()
+        t = self.expr(e)
+        if t is ERRO:
+            return ERRO
+        if base(t) is not INTEIRO:
+            self.erro(linha, "o índice de fileira precisa ser inteiro" +
+                      ("; use inteiro_de[...]" if base(t) is REAL else ""))
+            return ERRO
+        s.est = e.est
+        return INTEIRO
 
-def _calcula(op, a, b, tipo):
-    """Valor de 'a op b' calculado na compilação."""
-    if op == '+': v = a + b
-    elif op == '-': v = a - b
-    elif op == '*': v = a * b
-    elif op == '/': v = a / b
-    elif op == 'quociente': v = _quociente(a, b)
-    else: v = a - _quociente(a, b) * b               # resto: sinal do dividendo
-    return _inteiro32(int(v)) if tipo is INTEIRO else float(v)
+    # ------------------------------------------------------------ primária
+
+    def e_primaria(self, ctx):
+        linha = ctx.start.line
+        if ctx.INT_LIT() is not None:
+            v = int(ctx.INT_LIT().getText())
+            if v > INT_MAX and not (v == INT_MAX + 1 and self.logo_apos_menos(ctx)):
+                self.erro(linha, f"o literal {v} não cabe em 32 bits")
+                return ERRO
+            ctx.est = v
+            return INTEIRO
+        if ctx.REAL_LIT() is not None:
+            ctx.est = float(ctx.REAL_LIT().getText())
+            return REAL
+        if ctx.TEXTO_LIT() is not None:
+            ctx.est = texto_literal(ctx.TEXTO_LIT().getText())
+            return TEXTO
+        if ctx.VERDADE() is not None:
+            ctx.est = True
+            return LOGICO
+        if ctx.MENTIRA() is not None:
+            ctx.est = False
+            return LOGICO
+        if ctx.DEVOLVIDO() is not None:
+            if not self.em_garante:
+                self.erro(linha, "devolvido só aparece em garante")
+                return ERRO
+            return self.receita.retorno
+        if ctx.chamada() is not None:
+            return self.chamada(ctx.chamada(), em_expr=True)
+        if ctx.ID() is not None:
+            nome = ctx.ID().getText()
+            sim = self.procura(nome)
+            if sim is None:
+                if normaliza(nome) in NATIVAS or normaliza(nome) in self.receitas_futuras:
+                    self.erro(linha, f"'{nome}' é receita; toda chamada usa colchetes: {nome}[...]")
+                else:
+                    self.erro(linha, f"'{nome}' não foi declarado")
+                return ERRO
+            if isinstance(sim, Receita):
+                self.erro(linha, f"'{nome}' é receita; toda chamada usa colchetes: {nome}[...]")
+                return ERRO
+            ctx.sim = sim
+            ctx.est = sim.est
+            return sim.tipo
+        return self.passa(ctx, ctx.expr())
+
+    @staticmethod
+    def logo_apos_menos(prim):
+        pf = prim.parentCtx
+        if not isinstance(pf, P.PosfixaContext) or pf.seletor():
+            return False
+        pot = pf.parentCtx
+        if not isinstance(pot, P.PotenciaContext) or len(regras(pot)) != 1:
+            return False
+        un = pot.parentCtx
+        return isinstance(un.parentCtx, P.UnariaContext) and un.parentCtx.MENOS() is not None

@@ -1,133 +1,147 @@
-"""Compilador da linguagem Quipo.
+#!/usr/bin/env python3
+"""Compilador da Quipo.
 
-Uso (o código-fonte vem da ENTRADA PADRÃO):
+Uso:
+    ./quipo [-o nome] < programa.qpo
 
-    ./quipo < programa.qpo                 compila e gera o executável ./programa
-    ./quipo -o media < media.qpo           escolhe o nome do executável
-    ./programa < entrada.txt               executa o programa compilado
-
-Saída padrão:
-  - se houver erro: as mensagens "Erro léxico|sintático|semântico na linha N: ...";
-  - se não houver erro: o código intermediário LLVM IR (gravado também em <nome>.ll).
-
-Código de retorno: 0 sucesso, 1 erro de compilação, 2 erro interno.
+Lê o programa da entrada padrão e passa pelas fases:
 
     fonte ─► fase1_lexica ─► fase2_sintatica ─► fase3_semantica ─► fase4_gerador_llvm ─► clang
-             (tokens)        (árvore)           (árvore anotada)   (LLVM IR)              (executável)
+             (tokens)        (árvore)           (árvore anotada)    (LLVM IR)              (executável)
+
+Saída padrão:
+  - se houver erro: cada erro léxico, sintático ou semântico com a linha
+    (código de saída 1; nada é gerado);
+  - se não houver erro: o código intermediário LLVM IR (gravado também em
+    <nome>.ll), e o executável ./programa ou ./<nome> é gerado.
 """
 import os
 import shutil
 import subprocess
 import sys
-import threading
-import unicodedata
+import tempfile
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # antlr4/ embutido
+AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, AQUI)                                 # antlr4/ embutido
+sys.path.insert(1, os.path.join(AQUI, "gerado"))          # analisadores gerados pelo ANTLR
+sys.path.append(os.path.join(AQUI, "vendor"))            # llvmlite.ir embutido (se não houver o do pip)
 
-import fase1_lexica                                    # noqa: E402
-import fase2_sintatica                                 # noqa: E402
-from erros import ErroCompilacao                       # noqa: E402
-from fase3_semantica import AnalisadorSemantico        # noqa: E402
-from fase4_gerador_llvm import GeradorLLVM             # noqa: E402
+import fase1_lexica  # noqa: E402
+import fase2_sintatica  # noqa: E402
+from fase3_semantica import Analisador  # noqa: E402
+from fase4_gerador_llvm import Gerador  # noqa: E402
+
+AMBIENTE = os.path.join(AQUI, "ambiente_execucao.c")
 
 
-def compilar(texto):
-    """Executa as quatro fases e devolve o LLVM IR (ou lança ErroCompilacao)."""
-    tokens = fase1_lexica.analisar(texto)
-    arvore = fase2_sintatica.analisar(tokens)
-    erros = AnalisadorSemantico().analisar(arvore)
+def compila_fonte(fonte):
+    """Fases 1 a 3. Devolve (árvore, erros); para na primeira fase que tiver erro."""
+    fluxo = fase1_lexica.tokens(fonte)
+    erros = fase1_lexica.erros_lexicos(fluxo)
     if erros:
-        raise ErroCompilacao([f"Erro semântico na linha {n}: {m}" for n, m in erros])
-    return GeradorLLVM().gerar(arvore)
+        return None, erros
+    arvore, erros = fase2_sintatica.analisa(fluxo)
+    if erros:
+        return None, erros
+    sem = Analisador()
+    sem.programa(arvore)
+    return arvore, sorted(sem.erros, key=lambda e: e[0])
 
 
-def ler_fonte():
-    """Lê o programa da entrada padrão (UTF-8, UTF-16 ou Latin-1; fim de linha de qualquer sistema)."""
-    dados = sys.stdin.buffer.read()
-    if dados[:2] in (b'\xff\xfe', b'\xfe\xff'):
-        texto = dados.decode('utf-16')
-    else:
-        try:
-            texto = dados.decode('utf-8-sig')
-        except UnicodeDecodeError:
-            texto = dados.decode('latin-1')
-    texto = texto.replace('\r\n', '\n').replace('\r', '\n')
-    return unicodedata.normalize('NFC', texto)
-
-
-def compilar_com_pilha_grande(texto):
-    """A análise é recursiva: programas muito aninhados precisam de pilha maior,
-    por isso a compilação roda numa thread com 512 MB de pilha."""
-    sys.setrecursionlimit(200000)
-    threading.stack_size(512 * 1024 * 1024)
-    resultado = {}
-
-    def tarefa():
-        try:
-            resultado['ir'] = compilar(texto)
-        except BaseException as e:                     # repassado para a thread principal
-            resultado['erro'] = e
-
-    t = threading.Thread(target=tarefa)
-    t.start()
-    t.join()
-    if 'erro' in resultado:
-        raise resultado['erro']
-    return resultado['ir']
-
-
-def gerar_executavel(arq_ll, nome):
-    """Chama o clang sobre o LLVM IR. Devolve None ou a mensagem de erro."""
-    clang = shutil.which('clang')
-    if clang is None:
-        return "Erro interno: o clang não foi encontrado (no macOS: xcode-select --install)"
-    cmd = [clang, '-O0', '-Wno-override-module', arq_ll, '-o', nome, '-lm']
-    if sys.platform == 'darwin':
-        cmd.append('-Wl,-stack_size,0x10000000')       # pilha de 256 MB para fileiras locais
-    r = subprocess.run(cmd, capture_output=True, text=True)
-    if r.returncode != 0:
-        return "Erro interno ao gerar o executável:\n" + r.stderr
-    return None
-
-
-def apagar_saidas_antigas(nome):
-    """Havendo erro, nenhum executável é gerado: apaga o de uma compilação anterior
-    com o mesmo nome, para que ele não seja executado por engano."""
-    for arquivo in (nome, nome + '.ll'):
-        try:
-            os.remove(arquivo)
-        except OSError:
-            pass
-
-
-def main():
-    args = sys.argv[1:]
-    nome = 'programa'
-    if args[:1] == ['-o'] and len(args) == 2:
-        nome = args[1]
-    elif args:
-        print("Uso: ./quipo [-o nome] < programa.qpo")
-        return 2
+def escolhe_backend():
+    """clang, se houver (macOS e Linux com clang); senão, o LLVM do llvmlite completo + cc."""
+    clang = shutil.which("clang")
+    if clang:
+        return ("clang", clang)
     try:
-        ir = compilar_com_pilha_grande(ler_fonte())
-    except ErroCompilacao as e:
-        for m in e.mensagens:
-            print(m)
-        apagar_saidas_antigas(nome)
+        import llvmlite.binding as llvm
+        llvm.initialize_native_target
+    except (ImportError, AttributeError):
+        print("Erro interno: não foi encontrado o clang (macOS: xcode-select --install; "
+              "Linux: sudo apt install clang) nem o llvmlite completo (pip install llvmlite)")
+        sys.exit(2)
+    try:
+        llvm.initialize()            # exigido por versões antigas do llvmlite; obsoleto nas novas
+    except Exception:
+        pass
+    llvm.initialize_native_target()
+    llvm.initialize_native_asmprinter()
+    triplo = llvm.get_process_triple()
+    maquina = llvm.Target.from_triple(triplo).create_target_machine(reloc="pic", codemodel="default")
+    return ("llvmlite", triplo, maquina)
+
+
+def compilador_c():
+    for nome in (os.environ.get("CC"), "cc", "gcc"):
+        if nome and shutil.which(nome):
+            return nome
+    print("Erro interno: nenhum compilador C encontrado (instale clang ou gcc)")
+    sys.exit(2)
+
+
+def gera_executavel(backend, ir_texto, saida):
+    """IR -> executável, ligado à biblioteca de execução (ambiente_execucao.c)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        if backend[0] == "clang":
+            ll = os.path.join(tmp, "programa.ll")
+            with open(ll, "w", encoding="utf-8") as f:
+                f.write(ir_texto)
+            cmd = [backend[1], "-O0", "-Wno-override-module", ll, AMBIENTE, "-lm", "-o", saida]
+        else:
+            import llvmlite.binding as llvm
+            modulo = llvm.parse_assembly(ir_texto)
+            modulo.verify()
+            obj = os.path.join(tmp, "programa.o")
+            with open(obj, "wb") as f:
+                f.write(backend[2].emit_object(modulo))
+            cmd = [compilador_c(), obj, AMBIENTE, "-lm", "-o", saida]
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        if r.returncode != 0:
+            print("Erro interno ao gerar o executável:\n" + r.stderr)
+            sys.exit(2)
+
+
+def main(argv):
+    saida = "programa"
+    if len(argv) == 2 and argv[0] == "-o":
+        saida = argv[1]
+    elif argv:
+        sys.stderr.write("uso: ./quipo [-o nome] < programa.qpo\n")
+        return 2
+    fonte = sys.stdin.buffer.read().decode("utf-8", errors="replace")
+    arvore, erros = compila_fonte(fonte)
+    if erros:
+        vistos = set()
+        for _, msg in erros:
+            if msg not in vistos:
+                vistos.add(msg)
+                print(msg)
         return 1
-    except Exception as e:                             # falha do próprio compilador
-        print(f"Erro interno do compilador: {type(e).__name__}: {e}")
-        return 2
-    arq_ll = nome + '.ll'
-    with open(arq_ll, 'w', encoding='utf-8') as f:
-        f.write(ir)
-    erro = gerar_executavel(arq_ll, nome)
-    if erro:
-        print(erro)
-        return 2
-    sys.stdout.write(ir)
+    modulo = Gerador().programa(arvore)
+    backend = escolhe_backend()
+    if backend[0] == "clang":
+        r = subprocess.run([backend[1], "-dumpmachine"], capture_output=True, text=True)
+        if r.returncode == 0 and r.stdout.strip():
+            modulo.triple = r.stdout.strip()                 # ex.: arm64-apple-darwin24.0.0
+    else:
+        modulo.triple = backend[1]
+        modulo.data_layout = str(backend[2].target_data)     # no macOS, dá o '_' na frente dos símbolos
+    ir_texto = str(modulo)
+    with open(saida + ".ll", "w", encoding="utf-8") as f:
+        f.write(ir_texto)
+    print(ir_texto)
+    sys.stdout.flush()
+    gera_executavel(backend, ir_texto, saida)
     return 0
 
 
-if __name__ == '__main__':
-    sys.exit(main())
+if __name__ == "__main__":
+    sys.setrecursionlimit(20000)
+    try:
+        codigo = main(sys.argv[1:])
+    except SystemExit:
+        raise
+    except Exception as ex:                       # rede de segurança: nunca mostrar o rastro do Python
+        print(f"Erro interno do compilador: {type(ex).__name__}: {ex}")
+        codigo = 2
+    sys.exit(codigo)

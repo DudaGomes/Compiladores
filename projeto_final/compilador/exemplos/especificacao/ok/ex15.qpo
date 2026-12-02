@@ -1,0 +1,60 @@
+# ---------- tipos e constantes (no começo do arquivo) ----------
+QTD é inteiro fixo em 5                        # constante: expressão estática
+tipo Nota é real 0.0 até 10.0                  # tipo com faixa
+ficha Aluno <<
+    nome é texto
+    nota é Nota
+>>
+
+# ---------- receitas (antes de serem chamadas) ----------
+receita media_valida usa v é fileira de Nota dá real garante devolvido >= 0.0 <<
+    devolva media_de[v]
+>>
+
+receita dobra_todos usa muda v é fileira de inteiro <<
+    conte i em primeiro_indice[v] até ultimo_indice[v] <<
+        v@i recebe v@i * 2
+    >>
+>>
+
+receita fib usa n é inteiro dá inteiro exige n >= 1 .e. n <= 46 <<
+    quando n <= 2 << devolva 1 >>
+    devolva fib[n - 1] + fib[n - 2]
+>>
+
+# ---------- programa ----------
+turma é fileira 1 até QTD de Aluno
+notas é fileira 1 até QTD de Nota
+conte i em 1 até QTD <<
+    turma@i:nome recebe pegue_texto[]
+    turma@i:nota recebe pegue_real[]
+    notas@i recebe turma@i:nota
+>>
+mostre["Média: ", media_valida[notas] com 1 casa]
+mostre["Média dos 3 primeiros: ", media_valida[notas@(1 até 3)] com 1 casa]   # fatia
+melhor é Aluno
+melhor recebe turma@1                          # ficha copiada inteira
+
+conte i em 1 até QTD <<
+    conforme inteiro_de[turma@i:nota] <<
+        sendo 9 até 10 << mostre[turma@i:nome, ": excelente"] >>
+        sendo 7 até 8 << mostre[turma@i:nome, ": bom"] >>
+        contrario << mostre[turma@i:nome, ": recuperação"] >>
+    >>
+>>
+
+v é fileira 0 até 2 de inteiro
+v@0 recebe 1
+v@1 recebe 2
+v@2 recebe 3
+dobra_todos[v]
+mostre["Soma dobrada: ", soma_de[v]]          # 12
+
+k é inteiro vale 1
+durante verdade <<
+    basta quando k > 10
+    exiba[fib[k], " "]
+    k recebe k + 1
+>>
+mostre[]
+quando .não. acabou[] .e. tamanho[turma@1:nome] > 0 << mostre["Sobraram dados"] >>

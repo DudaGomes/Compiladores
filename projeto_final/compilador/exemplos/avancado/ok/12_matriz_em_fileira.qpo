@@ -1,0 +1,19 @@
+# matriz 3x3 numa fileira, com receita que recebe a matriz e devolve o traço
+N é inteiro fixo em 3
+m é fileira 0 até N * N - 1 de real
+receita pos usa l é inteiro, c é inteiro dá inteiro << devolva l * N + c >>
+receita traco usa a é fileira de real dá real <<
+    t é real vale 0.0
+    conte k em 0 até N - 1 << t recebe t + a@(pos[k, k]) >>
+    devolva t
+>>
+conte l em 0 até N - 1 <<
+    conte c em 0 até N - 1 <<
+        m@(pos[l, c]) recebe l * 10 + c / 2
+    >>
+>>
+conte l em 0 até N - 1 <<
+    conte c em 0 até N - 1 << exiba[m@(pos[l, c]) com 1 casa, " "] >>
+    mostre[]
+>>
+mostre["traço: ", traco[m]]

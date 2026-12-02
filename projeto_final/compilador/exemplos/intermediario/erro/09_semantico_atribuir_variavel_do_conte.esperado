@@ -1,1 +1,1 @@
-Erro semântico na linha 5: 'i' é a variável do 'conte' e não pode receber valor
+Erro semântico na linha 5: 'i' é a variável do conte e não pode receber atribuição; para mexer no contador use durante

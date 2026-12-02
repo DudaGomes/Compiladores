@@ -1,0 +1,13 @@
+exiba["Digite um inteiro, um real e um nome: "]
+n é inteiro vale pegue_inteiro[]
+x é real vale pegue_real[]
+quem é texto vale pegue_texto[]
+mostre["Olá, ", quem, "! n = ", n, ", raiz de x = ", raiz[x]]
+v é fileira 0 até 3 de inteiro
+v@0 recebe 4
+v@1 recebe 9
+v@2 recebe 1
+v@3 recebe 6
+mostre[soma_de[v], " ", maior_de[v], " ", menor_de[v], " ", media_de[v] com 1 casa]
+mostre[tamanho[v], " posições, de ", primeiro_indice[v], " até ", ultimo_indice[v]]
+mostre[tamanho[quem], " ", absoluto[-3], " ", inteiro_de[3.9], " ", x > 0]

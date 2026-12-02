@@ -1,0 +1,19 @@
+# textos, lógicos, conforme em receita com tipo com faixa, garante com texto
+tipo Nota é inteiro 0 até 10
+receita conceito usa n é Nota dá texto garante tamanho[devolvido] = 1 <<
+    conforme n <<
+        sendo 9 até 10 << devolva "A" >>
+        sendo 7 até 8 << devolva "B" >>
+        sendo 5, 6 << devolva "C" >>
+        sendo 0 até 4 << devolva "D" >>
+    >>
+>>
+nomes é fileira 1 até 3 de texto
+notas é fileira 1 até 3 de Nota
+conte i em 1 até 3 <<
+    nomes@i recebe pegue_texto[]
+    notas@i recebe pegue_inteiro[]
+>>
+conte i em 1 até 3 << mostre[nomes@i, " ", conceito[notas@i], " ", nomes@i < "Bruno", " ", nomes@i = "Ana"] >>
+ok é lógico vale .não. (notas@1 > 5) .ou. nomes@2 ~= "Zé"
+mostre[ok, " ", tamanho["Ação"], " ", "abc" <= "abd"]

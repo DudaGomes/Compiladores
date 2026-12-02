@@ -1,1 +1,1 @@
-Erro semântico na linha 7: 'linha' não devolve valor e não pode ser usada numa expressão
+Erro semântico na linha 7: 'linha' é procedimento (não tem dá) e não pode ser usado em expressão

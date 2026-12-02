@@ -1,0 +1,66 @@
+TAXA é real fixo em 0.10                       # constante global
+TETO é real fixo em 50.0                       # constante global
+total_desconto é real vale 0                   # variável global
+tipo Nota é real 0.0 até 10.0
+ficha Produto <<
+    nome é texto
+    preco é real
+>>
+
+# p chega por referência e só pode ser lido
+receita preco_final usa p é Produto dá real exige p:preco > 0 garante devolvido <= p:preco <<
+    desconto é real vale p:preco * TAXA        # variável local
+    quando desconto > TETO << desconto recebe TETO >>
+    total_desconto recebe total_desconto + desconto      # altera a global
+    devolva p:preco - desconto
+>>
+
+# fileira de qualquer faixa, só leitura
+receita aprovados usa v é fileira de Nota, corte é Nota dá inteiro garante devolvido >= 0 <<
+    total é inteiro vale 0
+    conte i em primeiro_indice[v] até ultimo_indice[v] <<
+        quando v@i >= corte << total recebe total + 1 >>
+    >>
+    devolva total
+>>
+
+# muda: a receita altera a fileira de quem chamou
+receita zera_abaixo usa muda v é fileira de Nota, corte é Nota <<
+    conte i em primeiro_indice[v] até ultimo_indice[v] <<
+        quando v@i < corte << v@i recebe 0.0 >>
+    >>
+>>
+
+receita troca usa muda a é inteiro, muda b é inteiro <<
+    aux é inteiro vale a
+    a recebe b
+    b recebe aux
+>>
+
+# 13! não cabe em 32 bits: a exigência impede o estouro
+receita fatorial usa n é inteiro dá inteiro exige n >= 0 .e. n <= 12 garante devolvido >= 1 <<
+    quando n <= 1 << devolva 1 >>
+    devolva n * fatorial[n - 1]
+>>
+
+receita relatorio <<                            # procedimento, sem parâmetros
+    mostre["Desconto acumulado: ", total_desconto]
+>>
+
+item é Produto
+item:nome recebe "Monitor"
+item:preco recebe 900.0
+mostre[item:nome, " sai por ", preco_final[item]]       # Monitor sai por 850.00
+relatorio[]                                              # Desconto acumulado: 50.00
+mostre["5! = ", fatorial[5]]                             # 5! = 120
+notas é fileira 1 até 5 de Nota
+notas@1 recebe 8.0
+notas@2 recebe 6.5
+notas@3 recebe 9.0
+mostre["Aprovados: ", aprovados[notas, 7.0]]             # Aprovados: 2
+zera_abaixo[notas, 7.0]
+mostre["Soma depois: ", soma_de[notas]]                  # Soma depois: 17.00
+x é inteiro vale 1
+y é inteiro vale 2
+troca[x, y]
+mostre[x, " ", y]                                        # 2 1

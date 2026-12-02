@@ -1,6 +1,6 @@
 # Ficha de cliente: leitura da entrada e funções utilitárias
 # (pegue_texto, pegue_inteiro, pegue_real, acabou, raiz, absoluto,
-#  inteiro_de, comprimento)
+#  inteiro_de, tamanho)
 
 mostre["Há dados? ", .nao. acabou[]]
 
@@ -14,11 +14,9 @@ mostre["Ainda há dados? ", .nao. acabou[]]
 cidade é texto vale pegue_texto[]
 mostre["Acabou? ", acabou[]]
 
-# depois do fim da entrada, a leitura devolve 0, 0.0 ou ""
-extra é inteiro vale pegue_inteiro[]
-extra_real é real vale pegue_real[]
-extra_texto é texto vale pegue_texto[]
-mostre["Depois do fim: ", extra, " ", extra_real, " [", extra_texto, "]"]
+# ler depois do fim da entrada seria erro de execução ("entrada acabou");
+# por isso o programa testa acabou[] antes
+quando acabou[] << mostre["Fim da entrada: nada mais para ler"] >>
 
 # cálculos com o que foi lido
 imc é real vale peso / altura ^ 2
@@ -34,5 +32,5 @@ mostre["Saldo: ", saldo, "  absoluto: ", absoluto[saldo], "  absoluto[-2.5] = ",
 # raiz sempre devolve real
 mostre["raiz[idade + 2] = ", raiz[idade + 2], "  raiz[2.0] = ", raiz[2.0] com 4 casas]
 
-# comprimento conta bytes em UTF-8 (cada letra acentuada ocupa 2)
-mostre["Bytes: ", comprimento[nome], " e ", comprimento[cidade], "; vazio: ", comprimento[""], "; Olá: ", comprimento["Olá"]]
+# tamanho conta caracteres, mesmo os acentuados
+mostre["Letras: ", tamanho[nome], " e ", tamanho[cidade], "; vazio: ", tamanho[""], "; Olá: ", tamanho["Olá"]]

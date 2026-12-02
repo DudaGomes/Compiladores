@@ -1,0 +1,4 @@
+# Erro de execução: a faixa do tipo é conferida quando o programa roda
+tipo Nota é real 0.0 até 10.0
+n é Nota vale pegue_real[]
+mostre["nota: ", n]

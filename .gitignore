@@ -10,3 +10,5 @@ __pycache__/
 *.ll
 compilador/programa
 projeto_final/compilador/programa
+*.o
+.venv/

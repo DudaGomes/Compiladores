@@ -1,1 +1,1 @@
-Erro semântico na linha 2: parâmetro 'a' repetido
+Erro semântico na linha 2: 'a' já foi declarado na linha 2; uma local não pode repetir outra local ou parâmetro visível

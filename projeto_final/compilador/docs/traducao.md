@@ -1,124 +1,164 @@
 # Quipo: tradução da árvore sintática para LLVM IR
 
-Este documento atende ao item 3.2(b) do enunciado. A tradução é dirigida pela sintaxe: o gerador
-(`fase4_gerador_llvm.py`) percorre a árvore já anotada pela análise semântica (cada expressão tem seu tipo
-e, se for constante, seu valor) e emite, para cada construção, o trecho de LLVM IR da tabela abaixo.
-As referências são ao livro *Compiladores: princípios, técnicas e ferramentas* (Aho et al., 2ª ed.).
+Este documento atende ao item 3.2(b) do enunciado. A tradução está em `fase4_gerador_llvm.py`. Ela roda só quando as fases 1 a 3 não acharam erro e usa as anotações deixadas pela análise semântica em cada nó (`ctx.t`, `ctx.est`, `ctx.sim`, `ctx.rec`). A IR é montada com o `IRBuilder` do `llvmlite` (a parte `ir`, que é Python puro, vai junto em `vendor/llvmlite`).
 
-## 1. Representação dos dados (seções 6.3 e 7.1–7.2)
+---
 
-| Quipo | LLVM IR | Observação |
-|---|---|---|
-| `inteiro` | `i32` | |
-| `real` | `double` | literais em hexadecimal exato (`0x400C000000000000` = 3.5) |
-| `logico` | `i1` | `verdade` = `true` |
-| `texto` | `ptr` | string C em UTF-8; literais viram constantes `@.txt.N` |
-| tipo com faixa | o tipo-base | a faixa é verificada a cada armazenamento |
-| `fileira A até B de T` | `[N x T]`, N = B − A + 1 | posição `i` fica no deslocamento `i − A` |
-| `ficha Nome` | `%ficha.Nome.k = type { ... }` (k = ordem da ficha no arquivo) | campos na ordem de declaração |
-| variável global | `@g.nome.N = global T zeroinitializer` | área estática; o valor inicial do tipo é gravado no começo de `@main` |
-| variável local | `%v.nome.N = alloca T` no bloco de entrada | registro de ativação na pilha; fileiras/fichas locais com mais de 65536 células vão para o heap (`malloc` no início, `free` antes de cada `ret`) |
-| parâmetro básico | valor copiado para uma `alloca` | passagem por valor |
-| parâmetro fileira/ficha | `ptr` | passagem por referência |
-| receita | `define T @r.nome.N(...)` | com `exige`, recebe também a linha da chamada |
-| programa principal | `define i32 @main()` | sentenças do nível do arquivo, em ordem |
+## 1. Representação dos dados
+
+| Quipo | LLVM IR |
+|---|---|
+| `inteiro` | `i32` |
+| `real` | `double` |
+| `lógico` | `i1` |
+| `texto` | `i8*` (texto UTF-8 terminado em 0; literais são constantes `private`) |
+| tipo com faixa | a representação do tipo-base |
+| `ficha Nome` | `%"ficha.nome"`, um struct com um campo por campo da ficha, na ordem da declaração |
+| `fileira A até B de T` | `[B−A+1 x T]`; a posição `i` fica no deslocamento `i − A` |
+| parâmetro `fileira` (com ou sem faixa) e fatia | descritor `{ T*, i32 primeiro, i32 último }`, passado por valor: ponteiro para o primeiro elemento e a faixa de índices |
+| variável global | `@"qg_nome"`, `global` com `zeroinitializer` |
+| variável local (de receita ou de bloco do programa) | `alloca` no bloco de entrada da função, mesmo se declarada dentro de um laço; acima de 256 KB (fileira grande), `qp_aloca` no heap, porque a pilha tem só alguns MB |
+| receita | `define @"qr_nome"(parâmetros..., i32 %linha_chamada)` |
+| programa (sentenças do nível do arquivo) | `define i32 @main()` |
+
+Os prefixos `qg_`, `qr_` e `qp_` (biblioteca de execução) evitam colisão com nomes da biblioteca C: uma receita pode se chamar `main` ou `printf`.
+
+---
 
 ## 2. Esquema de tradução
 
-### Expressões (seções 6.4 e 6.5)
-| Construção | Código gerado |
+### Expressões (`val` e os métodos `v_*`)
+
+| Quipo | Tradução |
 |---|---|
-| expressão constante | o valor já calculado na compilação (`2 ^ 3 ^ 2` vira `512`) |
-| `a + b`, `a - b`, `a * b` | `add/sub/mul i32`, ou `fadd/fsub/fmul double` se algum lado é real (o inteiro passa por `sitofp`) |
-| `a / b` | `sitofp` dos lados inteiros, verificação de divisor zero, `fdiv double` |
-| `a quociente b`, `a resto b` | verificação de divisor zero, `sdiv` / `srem i32` |
-| `a ^ b` | inteiros: rotina `@__qp_pot_i32` (laço de multiplicações); real: `@llvm.pow.f64` |
-| `-a` | `sub i32 0, a` ou `fneg double a` |
-| `a < b` etc. | `icmp slt/sle/sgt/sge`, `fcmp olt/...` ou `strcmp` + `icmp` para textos |
-| `a = b`, `a ~= b` | `icmp eq/ne`, `fcmp oeq/une` ou `strcmp` |
-| `.nao. a` | `xor i1 a, true` |
-| `a .e. b`, `a .ou. b` | curto-circuito com desvios: o resultado fica numa `alloca i1`; o lado direito só é avaliado se necessário (seção 6.6.2) |
-| `v@i` | `@__qp_indice` (verifica `A ≤ i ≤ B`, devolve `i − A`) + `getelementptr [N x T], ptr v, i32 0, i32 deslocamento` (seção 6.4.3: base + deslocamento × largura) |
-| `p:c` | `getelementptr %ficha.Nome.k, ptr p, i32 0, i32 k` (k = posição do campo) |
-| `f[a, b]` | avaliação dos argumentos da esquerda para a direita e `call` (seção 6.9) |
+| expressão estática (`ctx.est`) | uma constante: `fileira 1 até TAM * 2` já sai `[10 x i32]`; em `2 + 3 + x`, a parte `2 + 3` já sai como 5 |
+| nome | `load` do `alloca` ou do global; constante vira o valor direto |
+| `a + b`, `a - b`, `a * b` (inteiros) | `llvm.sadd/ssub/smul.with.overflow.i32` e desvio para `qp_erro_estouro(linha)` se o bit de estouro vier 1 |
+| `-a` (inteiro) | `llvm.ssub.with.overflow.i32(0, a)`, com a mesma verificação |
+| `+ - *` com real | `sitofp` no lado inteiro e `fadd`/`fsub`/`fmul` |
+| `a / b` | `sitofp` nos dois lados, conferência `fcmp oeq b, 0.0` → `qp_erro_divisao`, `fdiv` |
+| `a quociente b`, `a resto b` | `qp_quociente`/`qp_resto` (tratam o divisor 0 e o −1, que faria `sdiv` falhar) |
+| `a ^ b` | `qp_potencia_inteiro` ou `qp_potencia_real` |
+| `< <= > >= = ~=` | `icmp` (inteiros e lógicos), `fcmp` ordenado (reais; `~=` usa `une`), `qp_compara_texto` + `icmp` (textos) |
+| `a .e. b`, `a .ou. b` | **curto-circuito**: `br` condicional para o bloco do lado direito e `phi` no fim (`e.dir`/`e.fim`, `ou.dir`/`ou.fim`) |
+| `.não. a` | `xor a, true` |
+| `v@i` | `qp_indice(i, primeiro, último, "v", linha)` devolve `i − primeiro` ou para o programa; depois `getelementptr`. Índice estático numa fileira com faixa: deslocamento constante, sem chamada |
+| `v@(a até b)` | `qp_confere_fatia` e um novo descritor com o ponteiro deslocado em `a − primeiro` e a faixa `a..b` (sem cópia) |
+| `p:c` | `getelementptr %ficha, p, 0, k` |
+| `f[args]` | `call @"qr_f"(args..., i32 linha)` |
 
-### Sentenças (seção 6.6)
-| Construção | Código gerado |
+### Armazenamento (`guarda`, `converte`, `inicializa`)
+
+| Quipo | Tradução |
 |---|---|
-| `x é T vale e` | `alloca` no bloco de entrada; `store` do valor convertido (e verificado, se T tem faixa) |
-| `x é T` | `store` do valor inicial (0, 0.0, "", falso ou o limite inferior da faixa); fileiras e fichas: `memset` com zero ou um laço que inicia cada elemento |
-| `alvo recebe e` | avalia `e`, calcula o endereço do alvo, converte, verifica a faixa e faz `store` |
-| `quando C << S1 >> contrario << S2 >>` | `br i1 C, label %entao, label %senao`; ao fim de cada ramo, `br label %fim_quando` (Fig. 6.36) |
-| `durante C << S >>` | rótulos `durante.cond` → `durante.corpo` → volta a `durante.cond`; saída em `durante.fim` |
-| `conte i em A até B pulando P << S >>` | `A` e `B` calculados uma vez; `conte.cond` faz o primeiro teste `i ≤ B` (ou `i ≥ B` se P < 0); `conte.prox` soma P em 64 bits e decide a próxima volta, assim o laço nunca dá a volta no limite do inteiro |
-| `basta` | `br label` para o rótulo de saída do laço mais interno |
-| `devolva e` | conversão, verificação de faixa e `ret` |
-| `exige C` | no início da receita: `br i1 C` para o corpo ou para a rotina de erro, com a linha da chamada |
+| `x recebe e` | `store`, com `sitofp` se for de inteiro para real |
+| destino de tipo com faixa | `qp_confere_inteiro`/`qp_confere_real(v, lo, hi, "Tipo", linha)` antes do `store`; se o valor for estático, já foi conferido na compilação |
+| `a recebe b` (fichas) | `load` do struct inteiro e `store` |
+| declaração sem `vale` | valor inicial do tipo: 0, 0.0, `""`, `false` ou o limite inferior da faixa; fileiras e fichas são preenchidas elemento a elemento (laço com `phi`) |
 
-## 3. Ambiente de execução (`ambiente_execucao.py`)
+### Sentenças
 
-As rotinas de apoio são escritas em LLVM IR e incluídas no programa **só quando usadas**
-(`@__qp_...`). Elas chamam apenas a biblioteca C:
-
-| Rotina | Função |
+| Quipo | Blocos e instruções |
 |---|---|
-| `escreve_i32/f64/txt/log`, `nova_linha` | `mostre` e `exiba` (`printf`; real com 2 casas ou `com N casas`; lógico como verdade/mentira) |
-| `pegue_i32/f64/txt` | leitura com `scanf`; fim da entrada devolve 0/0.0/""; entrada inválida é erro de execução |
-| `acabou` | lê espaços com `getchar` e devolve o primeiro caractere útil com `ungetc` |
-| `indice`, `faixa_i32/f64`, `divisor_i32/f64`, `raiz`, `pot_i32`, `erro_exige` | verificações; em caso de erro escrevem `Erro de execução na linha N: ...` na saída padrão e chamam `exit(1)` |
-| `soma_de_*`, `media_de_*`, `maior_de_*`, ... | reduções sobre a fileira (laço com `phi`), geradas por tipo de elemento |
+| `quando c << A >> contrario << B >>` | `br c, quando, contrario`; os dois terminam em `fim.quando` |
+| `durante c << A >>` | `durante.cond` (testa `c`) → `durante.corpo` → volta; `durante.fim` |
+| `conte i em a até b pulando p` | `a` e `b` calculados uma vez; `conte.cond` testa `i <= b` (ou `>=` se `p < 0`); `conte.passo` soma com `sadd.with.overflow`: se estourar, o laço termina (o avanço nunca é erro) |
+| `conforme e << sendo ... >>` | um teste por `sendo` (`icmp eq` ou `sge`/`sle` para faixas, unidos com `or`); o primeiro verdadeiro executa o ramo e vai para `fim.conforme` |
+| `basta` / `basta quando c` | `br` para o bloco de fim do laço mais interno |
+| `devolva e` | conversão para o tipo do `dá`; se houver `garante`, guarda o valor em `%devolvido`, avalia a condição e desvia para `qp_erro_garante`; `ret` |
+| fim do corpo sem `devolva` (receita com `dá`) | `qp_erro_sem_devolva(linha_chamada, "nome")` e `unreachable` |
+| `exige c` | avaliada na entrada da receita; se falsa, `qp_erro_exige(linha_chamada, "nome")` |
+| `mostre[a, b]` / `exiba[...]` | uma chamada `qp_mostra_inteiro`/`qp_mostra_real(v, casas)`/`qp_mostra_texto`/`qp_mostra_logico` por argumento; `mostre` termina com `qp_nova_linha` |
+
+### Receitas e passagem de parâmetros
+
+| Parâmetro | Como chega |
+|---|---|
+| básico ou com faixa, sem `muda` | por valor; a receita copia para um `alloca` (`%n.copia`) |
+| básico ou com faixa, com `muda` | ponteiro (`i32*`, `double*`...) para a variável de quem chamou |
+| ficha (com ou sem `muda`) | ponteiro para o struct; sem `muda`, quem impede a escrita é a análise semântica |
+| fileira (com ou sem `muda`, com ou sem faixa) e fatia | descritor `{T*, i32, i32}` por valor |
+| linha da chamada | último parâmetro, escondido: `i32 %linha_chamada` |
+
+---
+
+## 3. Ambiente de execução (`ambiente_execucao.c`)
+
+É uma pequena biblioteca em C, ligada a todo programa. Ela faz o que seria longo escrever em IR: ler e validar a entrada, formatar números e escrever as mensagens de erro de execução. Todas as funções começam com `qp_` e recebem a linha do código-fonte quando podem parar o programa.
+
+| Grupo | Funções |
+|---|---|
+| saída | `qp_mostra_inteiro`, `qp_mostra_real(v, casas)` (printf `%.*f`), `qp_mostra_texto`, `qp_mostra_logico`, `qp_nova_linha` |
+| entrada | `qp_pegue_inteiro`, `qp_pegue_real`, `qp_pegue_texto` (uma palavra, até 255 bytes sem partir um caractere), `qp_acabou` |
+| verificações | `qp_indice`, `qp_confere_fatia`, `qp_confere_inteiro`, `qp_confere_real` |
+| aritmética | `qp_quociente`, `qp_resto`, `qp_potencia_inteiro`, `qp_potencia_real`, `qp_raiz`, `qp_absoluto`, `qp_inteiro_de`, `qp_arredonde`, `qp_tamanho_texto`, `qp_compara_texto` |
+| reduções | `qp_soma_*`, `qp_produto_*`, `qp_maior_*`, `qp_menor_*`, `qp_media_*` (inteiro e real), recebendo o ponteiro e o número de elementos |
+| erros | `qp_erro_*` (marcadas `noreturn`): esvaziam a saída padrão, escrevem `Erro de execução na linha N: ...` na saída de erro e terminam com código 1 |
+| memória e pilha | `qp_aloca` (locais grandes); um tratador de `SIGSEGV`/`SIGBUS` instalado antes do `main` troca a falha de segmentação de uma recursão sem fim por `Erro de execução: pilha esgotada` |
+
+---
 
 ## 4. Exemplo
 
 ```
-soma é real vale 0
-conte i em 1 até 10 <<
-    soma recebe soma + pegue_real[]
+tipo Mes é inteiro 1 até 12
+m é Mes vale pegue_inteiro[]
+receita dobro usa n é inteiro dá inteiro exige n >= 0 <<
+    devolva n * 2
 >>
-mostre["Média: ", soma / 10]
+quando m > 6 .e. dobro[m] < 20 << mostre["segundo semestre"] >>
 ```
+
+Trecho da IR gerada (`./quipo -o mini < mini.qpo`):
 
 ```llvm
-@g.soma.1 = global double zeroinitializer
-
-define i32 @main() {
+define i32 @"main"()
+{
 entrada:
-  %v.i.2 = alloca i32
-  %v.i_fim.3 = alloca i32
-  store double 0x0000000000000000, ptr @g.soma.1
-  store double 0x0000000000000000, ptr @g.soma.1
-  store i32 1, ptr %v.i.2
-  store i32 10, ptr %v.i_fim.3
-  br label %conte.cond.4
-conte.cond.4:
-  %t8 = load i32, ptr %v.i.2
-  %t9 = load i32, ptr %v.i_fim.3
-  %t10 = icmp sle i32 %t8, %t9
-  br i1 %t10, label %conte.corpo.5, label %conte.fim.7
-conte.corpo.5:
-  %t11 = load double, ptr @g.soma.1
-  %t12 = call double @__qp_pegue_f64(i32 3)
-  %t13 = fadd double %t11, %t12
-  store double %t13, ptr @g.soma.1
-  br label %conte.prox.6
-conte.prox.6:
-  %t14 = load i32, ptr %v.i.2
-  %t15 = sext i32 %t14 to i64
-  %t16 = add i64 %t15, 1
-  %t17 = load i32, ptr %v.i_fim.3
-  %t18 = sext i32 %t17 to i64
-  %t19 = icmp sle i64 %t16, %t18
-  %t20 = trunc i64 %t16 to i32
-  store i32 %t20, ptr %v.i.2
-  br i1 %t19, label %conte.corpo.5, label %conte.fim.7
-conte.fim.7:
-  %t21 = load double, ptr @g.soma.1
-  %t22 = fdiv double %t21, 0x4024000000000000
-  call void @__qp_escreve_txt(ptr @.txt.0)
-  call void @__qp_escreve_f64(double %t22, i32 2)
-  call void @__qp_nova_linha()
-  ret i32 0
-}
+  br label %"inicio"
+inicio:
+  %".2" = call i32 @"qp_pegue_inteiro"(i32 2)
+  %".3" = call i32 @"qp_confere_inteiro"(i32 %".2", i32 1, i32 12, i8* ... c"Mes\00" ..., i32 2)
+  store i32 %".3", i32* @"qg_m"
+  %".5" = load i32, i32* @"qg_m"
+  %".6" = icmp sgt i32 %".5", 6
+  br i1 %".6", label %"e.dir", label %"e.fim"          ; curto-circuito do .e.
+e.dir:
+  %".8" = load i32, i32* @"qg_m"
+  %".9" = call i32 @"qr_dobro"(i32 %".8", i32 6)       ; 6 = linha da chamada
+  %".10" = icmp slt i32 %".9", 20
+  br label %"e.fim"
+e.fim:
+  %".12" = phi  i1 [0, %"inicio"], [%".10", %"e.dir"]
+  br i1 %".12", label %"quando", label %"contrario"
+...
+define i32 @"qr_dobro"(i32 %"n", i32 %"linha_chamada")
+{
+entrada:
+  %"n.copia" = alloca i32
+  %"devolvido" = alloca i32
+  br label %"inicio"
+inicio:
+  store i32 %"n", i32* %"n.copia"
+  %".5" = load i32, i32* %"n.copia"
+  %".6" = icmp sge i32 %".5", 0                         ; exige n >= 0
+  %".7" = xor i1 %".6", -1
+  br i1 %".7", label %"erro", label %"ok"
+erro:
+  call void @"qp_erro_exige"(i32 %"linha_chamada", i8* ... c"dobro\00" ...)
+  unreachable
+ok:
+  %".11" = load i32, i32* %"n.copia"
+  %".12" = call {i32, i1} @"llvm.smul.with.overflow.i32"(i32 %".11", i32 2)
+  %".13" = extractvalue {i32, i1} %".12", 1
+  br i1 %".13", label %"erro.1", label %"ok.1"          ; estouro de n * 2
+...
 ```
 
-Depois do `@main` vêm as rotinas de apoio usadas (`@__qp_pegue_f64`, `@__qp_escreve_txt`, `@__qp_escreve_f64`, `@__qp_nova_linha`) e as declarações da biblioteca C.
+---
+
+## 5. Do LLVM IR ao executável (`quipo.py`)
+
+1. A IR é impressa na saída padrão e gravada em `<nome>.ll`.
+2. Se houver `clang` (macOS: Xcode Command Line Tools; Linux: pacote `clang`): `clang -O0 <nome>.ll ambiente_execucao.c -lm -o <nome>`. O triplo do alvo vem de `clang -dumpmachine`.
+3. Sem `clang`, mas com o `llvmlite` completo instalado (`pip install llvmlite`): o LLVM do `llvmlite` confere a IR (`verify`), gera o código-objeto para a máquina local e o `cc` faz a ligação com `ambiente_execucao.c`. Nesse caso a IR leva o triplo e o *data layout* da máquina.

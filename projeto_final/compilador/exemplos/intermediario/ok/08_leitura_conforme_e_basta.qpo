@@ -1,0 +1,57 @@
+# Intermediário: atribuição, condicional (quando, conforme)
+# e repetição (durante, conte, basta).
+
+# ---- lê números até a entrada acabar (durante + acabou)
+dados é fileira 1 até 100 de inteiro
+n é inteiro vale 0
+durante .não. acabou[] .e. n < 100 <<
+    n recebe n + 1
+    dados@n recebe pegue_inteiro[]
+>>
+mostre["lidos: ", n]
+
+# ---- conte, quando ... contrario quando ... contrario
+pares é inteiro vale 0
+conte i em 1 até n <<
+    quando dados@i resto 2 = 0 <<
+        pares recebe pares + 1
+    >> contrario quando dados@i < 0 <<
+        mostre[dados@i, " é negativo e ímpar"]
+    >> contrario <<
+        mostre[dados@i, " é ímpar"]
+    >>
+>>
+mostre["pares: ", pares]
+
+# ---- conte para trás com pulando
+exiba["de trás para frente: "]
+conte i em n até 1 pulando -1 << exiba[dados@i, " "] >>
+mostre[]
+
+# ---- conforme (seleção completa) com faixas e contrario
+conte i em 1 até n <<
+    conforme dados@i <<
+        sendo 0 << mostre[dados@i, ": zero"] >>
+        sendo 1 até 9 << mostre[dados@i, ": um dígito"] >>
+        sendo 10 até 99, -99 até -10 << mostre[dados@i, ": dois dígitos"] >>
+        contrario << mostre[dados@i, ": outro"] >>
+    >>
+>>
+
+# ---- conforme sem contrario: os ramos cobrem a faixa inteira do tipo
+tipo Mes é inteiro 1 até 12
+m é Mes vale 1
+conforme m <<
+    sendo 12, 1 até 2 << mostre["mês ", m, ": verão"] >>
+    sendo 3 até 5 << mostre["mês ", m, ": outono"] >>
+    sendo 6 até 8 << mostre["mês ", m, ": inverno"] >>
+    sendo 9 até 11 << mostre["mês ", m, ": primavera"] >>
+>>
+
+# ---- basta: primeira posição com valor maior que 50
+achou é inteiro vale 0
+conte i em 1 até n <<
+    basta quando dados@i > 50
+    achou recebe i
+>>
+mostre["posições antes do primeiro valor > 50: ", achou]

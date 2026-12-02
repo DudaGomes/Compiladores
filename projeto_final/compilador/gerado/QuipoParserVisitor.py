@@ -24,16 +24,6 @@ class QuipoParserVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by QuipoParser#tipoNumerico.
-    def visitTipoNumerico(self, ctx:QuipoParser.TipoNumericoContext):
-        return self.visitChildren(ctx)
-
-
-    # Visit a parse tree produced by QuipoParser#limiteNum.
-    def visitLimiteNum(self, ctx:QuipoParser.LimiteNumContext):
-        return self.visitChildren(ctx)
-
-
     # Visit a parse tree produced by QuipoParser#declFicha.
     def visitDeclFicha(self, ctx:QuipoParser.DeclFichaContext):
         return self.visitChildren(ctx)
@@ -54,11 +44,6 @@ class QuipoParserVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by QuipoParser#tipoRetorno.
-    def visitTipoRetorno(self, ctx:QuipoParser.TipoRetornoContext):
-        return self.visitChildren(ctx)
-
-
     # Visit a parse tree produced by QuipoParser#bloco.
     def visitBloco(self, ctx:QuipoParser.BlocoContext):
         return self.visitChildren(ctx)
@@ -74,28 +59,18 @@ class QuipoParserVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by QuipoParser#literal.
-    def visitLiteral(self, ctx:QuipoParser.LiteralContext):
+    # Visit a parse tree produced by QuipoParser#tipoSimples.
+    def visitTipoSimples(self, ctx:QuipoParser.TipoSimplesContext):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by QuipoParser#tipo.
-    def visitTipo(self, ctx:QuipoParser.TipoContext):
+    # Visit a parse tree produced by QuipoParser#tipoFileira.
+    def visitTipoFileira(self, ctx:QuipoParser.TipoFileiraContext):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by QuipoParser#limite.
-    def visitLimite(self, ctx:QuipoParser.LimiteContext):
-        return self.visitChildren(ctx)
-
-
-    # Visit a parse tree produced by QuipoParser#tipoElem.
-    def visitTipoElem(self, ctx:QuipoParser.TipoElemContext):
-        return self.visitChildren(ctx)
-
-
-    # Visit a parse tree produced by QuipoParser#tipoBasico.
-    def visitTipoBasico(self, ctx:QuipoParser.TipoBasicoContext):
+    # Visit a parse tree produced by QuipoParser#tipoBase.
+    def visitTipoBase(self, ctx:QuipoParser.TipoBaseContext):
         return self.visitChildren(ctx)
 
 
@@ -109,18 +84,58 @@ class QuipoParserVisitor(ParseTreeVisitor):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by QuipoParser#seletor.
-    def visitSeletor(self, ctx:QuipoParser.SeletorContext):
+    # Visit a parse tree produced by QuipoParser#indiceInteiro.
+    def visitIndiceInteiro(self, ctx:QuipoParser.IndiceInteiroContext):
         return self.visitChildren(ctx)
 
 
-    # Visit a parse tree produced by QuipoParser#indice.
-    def visitIndice(self, ctx:QuipoParser.IndiceContext):
+    # Visit a parse tree produced by QuipoParser#indiceNome.
+    def visitIndiceNome(self, ctx:QuipoParser.IndiceNomeContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by QuipoParser#indiceInteiroNegativo.
+    def visitIndiceInteiroNegativo(self, ctx:QuipoParser.IndiceInteiroNegativoContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by QuipoParser#indiceNomeNegativo.
+    def visitIndiceNomeNegativo(self, ctx:QuipoParser.IndiceNomeNegativoContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by QuipoParser#indiceExpr.
+    def visitIndiceExpr(self, ctx:QuipoParser.IndiceExprContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by QuipoParser#fatia.
+    def visitFatia(self, ctx:QuipoParser.FatiaContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by QuipoParser#campoFicha.
+    def visitCampoFicha(self, ctx:QuipoParser.CampoFichaContext):
         return self.visitChildren(ctx)
 
 
     # Visit a parse tree produced by QuipoParser#condicional.
     def visitCondicional(self, ctx:QuipoParser.CondicionalContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by QuipoParser#conforme.
+    def visitConforme(self, ctx:QuipoParser.ConformeContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by QuipoParser#ramo.
+    def visitRamo(self, ctx:QuipoParser.RamoContext):
+        return self.visitChildren(ctx)
+
+
+    # Visit a parse tree produced by QuipoParser#opcao.
+    def visitOpcao(self, ctx:QuipoParser.OpcaoContext):
         return self.visitChildren(ctx)
 
 

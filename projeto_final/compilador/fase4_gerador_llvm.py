@@ -1,716 +1,766 @@
-"""FASE 4: geração de código intermediário em LLVM IR (regras em docs/traducao.md).
+"""Quipo — tradução da árvore sintática anotada para LLVM IR.
 
-Percorre a árvore já verificada e anotada pela fase 3 e escreve o programa em
-LLVM IR (texto). O clang transforma esse IR num executável.
+Roda depois da análise semântica, só quando não há erros, e usa as anotações
+que ela deixou nos nós (ctx.t, ctx.est, ctx.sim, ctx.rec, ...).
 
-Representação dos dados (livro, seções 6.3 e 6.4; capítulo 7):
-    inteiro ........... i32           real ............ double
-    logico ............ i1            texto ........... ptr (string C em UTF-8)
-    tipo com faixa .... o tipo-base   fileira A até B . [N x T], N = B - A + 1
-    ficha Nome ........ %ficha.Nome.k = type { campos }
-    variável global ... @g.nome.N (área estática)
-    variável local .... alloca no registro de ativação da função (pilha)
-    parâmetro ......... básico: por valor (copiado para uma alloca);
-                        fileira e ficha: por referência (ptr)
-
-O programa principal (sentenças do nível do arquivo) vira @main; cada receita
-vira uma função @r.nome.N. As rotinas de apoio estão em ambiente_execucao.py.
+Representação dos tipos na IR:
+    inteiro -> i32        real -> double       lógico -> i1       texto -> i8*
+    tipo com faixa -> a representação do tipo-base
+    ficha -> %"ficha.Nome" (struct com um campo por campo da ficha)
+    fileira A até B de T -> [B-A+1 x T]
+    parâmetro fileira -> { T*, i32 primeiro, i32 último } (descritor, por valor)
+Fichas e parâmetros muda chegam por ponteiro. Toda receita recebe, como
+último parâmetro, a linha da chamada (para as mensagens de exige e de
+"terminou sem devolva").
 """
-import struct
-import unicodedata
+import re
 
-from gerado.QuipoParser import QuipoParser as P
+from llvmlite import ir
 
-import ambiente_execucao as AE
-import tipos as T
-from fase1_lexica import decodificar_texto
-from tipos import INTEIRO, LOGICO, REAL, TEXTO, VAZIO
+from QuipoParser import QuipoParser as P
+from fase3_semantica import posfixa_sozinha, regras, tokens, depois_de, Analisador
+from tipos import INTEIRO, LOGICO, REAL, TEXTO, Faixa, Ficha, Fileira, base, normaliza
 
-LIMITE_PILHA = 65536     # fileira/ficha local com mais células que isso vai para o heap
+I1, I8, I32, F64, VOID = ir.IntType(1), ir.IntType(8), ir.IntType(32), ir.DoubleType(), ir.VoidType()
+PTR8, PI32, PF64 = I8.as_pointer(), I32.as_pointer(), F64.as_pointer()
+
+# funções da biblioteca de execução (runtime.c): nome -> (retorno, parâmetros)
+RUNTIME = {
+    "qp_erro": (VOID, [I32, PTR8]),
+    "qp_erro_estouro": (VOID, [I32]),
+    "qp_erro_divisao": (VOID, [I32]),
+    "qp_erro_exige": (VOID, [I32, PTR8]),
+    "qp_erro_garante": (VOID, [I32, PTR8]),
+    "qp_erro_sem_devolva": (VOID, [I32, PTR8]),
+    "qp_confere_inteiro": (I32, [I32, I32, I32, PTR8, I32]),
+    "qp_confere_real": (F64, [F64, F64, F64, PTR8, I32]),
+    "qp_indice": (I32, [I32, I32, I32, PTR8, I32]),
+    "qp_confere_fatia": (VOID, [I32, I32, I32, I32, PTR8, I32]),
+    "qp_quociente": (I32, [I32, I32, I32]),
+    "qp_resto": (I32, [I32, I32, I32]),
+    "qp_potencia_inteiro": (I32, [I32, I32, I32]),
+    "qp_potencia_real": (F64, [F64, F64, I32]),
+    "qp_raiz": (F64, [F64, I32]),
+    "qp_absoluto": (I32, [I32, I32]),
+    "fabs": (F64, [F64]),
+    "qp_inteiro_de": (I32, [F64, I32]),
+    "qp_arredonde": (I32, [F64, I32]),
+    "qp_tamanho_texto": (I32, [PTR8]),
+    "qp_compara_texto": (I32, [PTR8, PTR8]),
+    "qp_mostra_inteiro": (VOID, [I32]),
+    "qp_mostra_real": (VOID, [F64, I32]),
+    "qp_mostra_texto": (VOID, [PTR8]),
+    "qp_mostra_logico": (VOID, [I8]),
+    "qp_nova_linha": (VOID, []),
+    "qp_acabou": (I8, []),
+    "qp_pegue_inteiro": (I32, [I32]),
+    "qp_pegue_real": (F64, [I32]),
+    "qp_pegue_texto": (PTR8, [I32]),
+    "qp_fim": (VOID, []),
+}
+for _op in ("soma", "produto", "maior", "menor"):
+    RUNTIME[f"qp_{_op}_inteiro"] = (I32, [PI32, I32, I32])
+    RUNTIME[f"qp_{_op}_real"] = (F64, [PF64, I32, I32])
+RUNTIME["qp_media_inteiro"] = (F64, [PI32, I32, I32])
+RUNTIME["qp_media_real"] = (F64, [PF64, I32, I32])
+
+COMPARACAO = {P.IGUAL: "==", P.DIFERENTE: "!=", P.MENOR: "<", P.MENOR_IG: "<=", P.MAIOR: ">", P.MAIOR_IG: ">="}
 
 
-def ty(t):
-    """Tipo da Quipo -> tipo do LLVM."""
-    t = T.base(t)
-    if t is INTEIRO: return 'i32'
-    if t is REAL: return 'double'
-    if t is LOGICO: return 'i1'
-    if t is TEXTO: return 'ptr'
-    if isinstance(t, T.Fileira): return f'[{t.tamanho} x {ty(t.elemento)}]'
-    if isinstance(t, T.Ficha): return t.nome_ir
-    if t is VAZIO: return 'void'
-    raise ValueError(f'tipo sem representação: {t}')
+def tamanho_bytes(t):
+    """Tamanho aproximado (para cima) de um tipo LLVM em bytes."""
+    if isinstance(t, ir.ArrayType):
+        return t.count * tamanho_bytes(t.element)
+    if isinstance(t, (ir.LiteralStructType, ir.IdentifiedStructType)):
+        return sum(max(tamanho_bytes(e), 8) for e in t.elements)
+    if isinstance(t, ir.IntType):
+        return max(1, t.width // 8)
+    return 8                                   # double e ponteiros
 
 
-def ascii_nome(nome):
-    """Nome da Quipo (pode ter acento) -> nome aceito no LLVM IR."""
-    s = unicodedata.normalize('NFKD', nome).encode('ascii', 'ignore').decode()
-    return ''.join(c if c.isalnum() or c == '_' else '_' for c in s) or 'x'
+def nome_ir(nome):
+    return re.sub(r"[^a-z0-9_]", "_", normaliza(nome))
 
 
-def real_ir(v):
-    """Constante double no formato hexadecimal exato do LLVM."""
-    return '0x%016X' % struct.unpack('<Q', struct.pack('<d', float(v)))[0]
+class Ponteiro:
+    """Lugar de um valor escalar ou de uma ficha."""
+    def __init__(self, ptr):
+        self.ptr = ptr
 
 
-def celulas(t):
-    if isinstance(t, T.Fileira):
-        return t.tamanho * celulas(t.elemento)
-    if isinstance(t, T.Ficha):
-        return sum(celulas(c) for c in t.campos.values())
-    return 1
+class Vista:
+    """Lugar de uma fileira: ponteiro para o primeiro elemento e a faixa de índices."""
+    def __init__(self, p0, lo, hi):
+        self.p0, self.lo, self.hi = p0, lo, hi
 
 
-class GeradorLLVM:
+class Gerador:
     def __init__(self):
-        self.cadeias = {}            # texto -> nome da constante global (@.txt.N)
-        self.usados = set()          # rotinas do ambiente de execução usadas
-        self.reducoes = set()        # (redução, tipo do elemento)
-        self.n = 0                   # contador para nomes únicos
-        self.globais = []
-        self.fichas = []
+        self.m = ir.Module(name="quipo", context=ir.Context())
+        self.textos = {}
+        self.funcoes = {}
+        self.fichas = {}
+        self.saidas = []          # blocos de saída dos laços abertos (para basta)
+        self.rec = None
+        self.garante = None
+        self.devolvido = None
+        self.linha_chamada = None
 
-    # ============================================================ utilidades
-    def numero(self):
-        self.n += 1
-        return self.n
+    # ------------------------------------------------------------ apoio
 
-    def novo(self, prefixo):
-        """Novo rótulo de bloco básico, ex.: 'durante.cond.12'."""
-        return f'{prefixo}.{self.numero()}'
+    def rt(self, nome):
+        if nome not in self.funcoes:
+            ret, args = RUNTIME[nome]
+            f = ir.Function(self.m, ir.FunctionType(ret, args), nome)
+            if nome.startswith("qp_erro"):
+                f.attributes.add("noreturn")
+            self.funcoes[nome] = f
+        return self.funcoes[nome]
 
-    def temp(self):
-        """Novo registrador temporário, ex.: '%t13'."""
-        return f'%t{self.numero()}'
+    def chama(self, nome, *args):
+        return self.b.call(self.rt(nome), list(args))
 
-    def cadeia(self, texto):
-        """Nome da constante global que guarda um texto (uma por texto distinto)."""
-        if texto not in self.cadeias:
-            self.cadeias[texto] = f'@.txt.{len(self.cadeias)}'
-        return self.cadeias[texto]
+    def texto(self, s):
+        """Ponteiro i8* para uma constante de texto (UTF-8, terminada em 0)."""
+        if s not in self.textos:
+            dados = bytearray(s.encode("utf-8")) + b"\0"
+            tipo = ir.ArrayType(I8, len(dados))
+            g = ir.GlobalVariable(self.m, tipo, self.m.get_unique_name(".texto"))
+            g.global_constant = True
+            g.linkage = "private"
+            g.initializer = ir.Constant(tipo, dados)
+            self.textos[s] = g.gep([ir.Constant(I32, 0), ir.Constant(I32, 0)])
+        return self.textos[s]
 
-    def usar(self, rotina):
-        """Marca uma rotina do ambiente de execução como usada e devolve seu nome."""
-        self.usados.add(rotina)
-        return f'@__qp_{rotina}'
+    def lt(self, t):
+        """Tipo LLVM de um tipo Quipo."""
+        t = base(t)
+        if t is INTEIRO:
+            return I32
+        if t is REAL:
+            return F64
+        if t is LOGICO:
+            return I1
+        if t is TEXTO:
+            return PTR8
+        if isinstance(t, Ficha):
+            if t not in self.fichas:
+                st = self.m.context.get_identified_type("ficha." + nome_ir(t.nome))
+                self.fichas[t] = st
+                campos = sorted(t.campos.values(), key=lambda c: c[2])
+                st.set_body(*[self.lt(c[1]) for c in campos])
+            return self.fichas[t]
+        if isinstance(t, Fileira):
+            if t.tem_faixa:
+                return ir.ArrayType(self.lt(t.elem), t.hi - t.lo + 1)
+            return self.descritor(t.elem)
+        raise AssertionError(t)
 
-    def emitir(self, instr):
-        """Acrescenta uma instrução ao bloco básico atual."""
-        if self.terminado:                     # código depois de 'basta'/'devolva'
-            self.rotulo(self.novo('inalcancavel'))
-        self.corpo.append('  ' + instr)
+    def descritor(self, elem):
+        return ir.LiteralStructType([self.lt(elem).as_pointer(), I32, I32])
 
-    def terminar(self, instr):
-        """Fecha o bloco básico atual com br, ret ou unreachable."""
-        if not self.terminado:
-            if instr.startswith('ret'):
-                for reg in self.no_heap:
-                    self.corpo.append(f'  call void @free(ptr {reg})')
-            self.corpo.append('  ' + instr)
-            self.terminado = True
+    def const(self, t, v):
+        b = base(t)
+        if b is INTEIRO:
+            return ir.Constant(I32, int(v))
+        if b is REAL:
+            return ir.Constant(F64, float(v))
+        if b is LOGICO:
+            return ir.Constant(I1, 1 if v else 0)
+        return self.texto(v)
 
-    def rotulo(self, nome):
-        """Começa um novo bloco básico (antes, salta para ele se o atual está aberto)."""
-        if not self.terminado:
-            self.corpo.append(f'  br label %{nome}')
-        self.corpo.append(f'{nome}:')
-        self.terminado = False
+    def bloco_novo(self, nome):
+        return self.fn.append_basic_block(nome)
 
-    def alocar(self, t, nome):
-        """Espaço para uma variável local, no início da função."""
-        reg = f'%v.{ascii_nome(nome)}.{self.numero()}'
-        if celulas(t) > LIMITE_PILHA:
-            # variável grande: fica no heap (malloc no início, free em cada 'ret')
-            p, n = f'{reg}.tam', f'{reg}.bytes'
-            self.alocacoes += [f'  {p} = getelementptr {ty(t)}, ptr null, i32 1',
-                               f'  {n} = ptrtoint ptr {p} to i64',
-                               f'  {reg} = call ptr {self.usar("reservar")}(i64 {n})']
-            self.no_heap.append(reg)
-        else:
-            self.alocacoes.append(f'  {reg} = alloca {ty(t)}')
-        return reg
+    def segue_em(self, bloco):
+        # um bloco ainda vazio vai para o fim da função: a IR sai na ordem do código-fonte
+        if not bloco.instructions:
+            self.fn.blocks.remove(bloco)
+            self.fn.blocks.append(bloco)
+        self.b.position_at_end(bloco)
 
-    # ============================================================== programa
-    def gerar(self, arvore):
-        """Devolve o módulo LLVM IR completo, como texto."""
-        itens = arvore.item()
-        for item in itens:                     # nomes no IR de fichas, receitas e globais
-            if item.declFicha() and hasattr(item.declFicha(), 'ficha'):
-                f = item.declFicha().ficha
-                f.nome_ir = f'%ficha.{ascii_nome(f.nome)}.{len(self.fichas)}'
-                self.fichas.append(f)
-            elif item.declReceita():
-                s = item.declReceita().simbolo
-                s.nome_ir = f'@r.{ascii_nome(s.nome)}.{self.numero()}'
-            elif item.sentenca() and item.sentenca().declaracao():
-                s = getattr(item.sentenca().declaracao(), 'simbolo', None)
-                if s is not None and s.categoria == 'var':
-                    s.nome_ir = f'@g.{ascii_nome(s.nome)}.{self.numero()}'
-                    self.globais.append(s)
-        funcoes = [self.receita(item.declReceita()) for item in itens if item.declReceita()]
-        funcoes.insert(0, self.principal(itens))
+    def terminado(self):
+        return self.b.block.is_terminated
 
-        partes = ['; Programa Quipo traduzido para LLVM IR', '']
-        for f in self.fichas:
-            campos = ', '.join(ty(t) for t in f.campos.values())
-            partes.append(f'{f.nome_ir} = type {{ {campos} }}')
-        if self.fichas:
-            partes.append('')
-        for s in self.globais:
-            partes.append(f'{s.nome_ir} = global {ty(s.tipo)} zeroinitializer')
-        if self.globais:
-            partes.append('')
-        partes += funcoes
-        partes += self.ambiente()
-        return '\n'.join(partes) + '\n'
+    def depois_de_salto(self):
+        """Depois de ret/br incondicional, o resto do bloco Quipo vai para um bloco inalcançável."""
+        self.segue_em(self.bloco_novo("inalcancavel"))
 
-    def ambiente(self):
-        """Constantes de texto, rotinas de apoio usadas e declarações da libc."""
-        msgs, rotinas = AE.rotinas(self.usados, self.reducoes, self.cadeia)
-        linhas = ['; ---------- ambiente de execução da Quipo ----------']
-        linhas += [AE.constante_texto(f'@.msg.{chave}', texto) for chave, texto in msgs.items()]
-        linhas += [AE.constante_texto(nome, texto) for texto, nome in self.cadeias.items()]
-        return linhas + rotinas + AE.DECLARACOES
+    def falha_se(self, cond, funcao, *args):
+        erro, ok = self.bloco_novo("erro"), self.bloco_novo("ok")
+        self.b.cbranch(cond, erro, ok)
+        self.segue_em(erro)
+        self.chama(funcao, *args)
+        self.b.unreachable()
+        self.segue_em(ok)
 
-    def nova_funcao(self):
-        self.alocacoes, self.corpo, self.terminado = [], [], False
-        self.lacos = []              # rótulo de saída de cada laço aberto (para 'basta')
-        self.no_heap = []
+    def local(self, tipo, nome):
+        """Espaço de uma variável local, reservado no bloco de entrada (uma vez por chamada,
+        mesmo que a declaração esteja dentro de um laço). Até 256 KB fica na pilha (alloca);
+        acima disso (fileiras grandes), no heap, porque a pilha tem só alguns megabytes."""
+        tamanho = tamanho_bytes(tipo)
+        if tamanho <= 256 * 1024:
+            return self.ba.alloca(tipo, name=nome)
+        if "qp_aloca" not in self.funcoes:
+            self.funcoes["qp_aloca"] = ir.Function(self.m, ir.FunctionType(PTR8, [ir.IntType(64)]), "qp_aloca")
+        bruto = self.ba.call(self.funcoes["qp_aloca"], [ir.Constant(ir.IntType(64), tamanho)])
+        return self.ba.bitcast(bruto, tipo.as_pointer(), name=nome)
 
-    def principal(self, itens):
-        """@main: inicializa as globais e executa as sentenças do nível do arquivo."""
-        self.nova_funcao()
-        for s in self.globais:
-            self.inicializar(s.nome_ir, s.tipo)
-        for item in itens:
-            if item.sentenca():
-                self.sentenca(item.sentenca())
-        self.terminar('ret i32 0')
-        return '\n'.join(['define i32 @main() {', 'entrada:'] + self.alocacoes + self.corpo
-                         + ['}', ''])
+    def nova_funcao(self, fn):
+        self.fn = fn
+        entrada = fn.append_basic_block("entrada")
+        inicio = fn.append_basic_block("inicio")
+        self.ba = ir.IRBuilder(entrada)
+        self.b = ir.IRBuilder(inicio)
+        self.inicio = inicio
 
-    # ========================================================= ITEM V: receitas
+    def fecha_funcao(self):
+        self.ba.branch(self.inicio)
+
+    @staticmethod
+    def L(n):
+        return ir.Constant(I32, n)
+
+    # ------------------------------------------------------------ programa
+
+    def programa(self, ctx):
+        main = ir.Function(self.m, ir.FunctionType(I32, []), "main")
+        self.nova_funcao(main)
+        for item in ctx.item():
+            filho = regras(item)[0]
+            if isinstance(filho, P.DeclReceitaContext):
+                self.receita(filho)
+            elif isinstance(filho, P.SentencaContext):
+                self.sentenca(filho)
+        self.chama("qp_fim")
+        self.b.ret(ir.Constant(I32, 0))
+        self.fecha_funcao()
+        return self.m
+
+    # ------------------------------------------------------------ receitas
+
+    def tipo_param(self, p):
+        if isinstance(p.tipo, Fileira):
+            return self.descritor(p.tipo.elem)
+        if isinstance(p.tipo, Ficha):
+            return self.lt(p.tipo).as_pointer()
+        if p.muda:
+            return self.lt(p.tipo).as_pointer()
+        return self.lt(p.tipo)
+
     def receita(self, ctx):
-        """receita f usa ... dá T exige C << ... >>  ->  define T @r.f.N(...)"""
-        s = ctx.simbolo
-        self.nova_funcao()
-        params = []
-        for k, p in enumerate(ctx.params_simbolos):
-            arg = f'%a.{k}.{ascii_nome(p.nome)}'
-            if p.por_referencia:
-                params.append(f'ptr {arg}')
-                p.nome_ir = arg
+        rec = ctx.rec
+        tipos = [self.tipo_param(p) for p in rec.params] + [I32]
+        ret = self.lt(rec.retorno) if rec.retorno is not None else VOID
+        fn = ir.Function(self.m, ir.FunctionType(ret, tipos), self.m.get_unique_name("qr_" + nome_ir(rec.nome)))
+        rec.ir = fn
+        salvo = (self.fn, self.ba, self.b, self.inicio, self.saidas, self.rec, self.garante,
+                 self.devolvido, self.linha_chamada)
+        self.nova_funcao(fn)
+        self.saidas, self.rec = [], rec
+        for p, a in zip(rec.params, fn.args):
+            a.name = nome_ir(p.nome)
+            if isinstance(p.tipo, (Fileira, Ficha)) or p.muda:
+                p.ir = a
             else:
-                params.append(f'{ty(p.tipo)} {arg}')
-                p.nome_ir = self.alocar(p.tipo, p.nome)
-                self.emitir(f'store {ty(p.tipo)} {arg}, ptr {p.nome_ir}')
-        if s.tem_exige:                        # pré-condição, testada na entrada
-            params.append('i32 %linha.chamada')
-            c = self.valor(ctx.expr())
-            ok, falha = self.novo('exige.ok'), self.novo('exige.falha')
-            self.terminar(f'br i1 {c}, label %{ok}, label %{falha}')
-            self.rotulo(falha)
-            self.emitir(f'call void {self.usar("erro_exige")}(i32 %linha.chamada, '
-                        f'ptr {self.cadeia(s.nome)})')
-            self.terminar('unreachable')
-            self.rotulo(ok)
+                p.ir = self.local(self.lt(p.tipo), nome_ir(p.nome) + ".copia")
+                self.b.store(a, p.ir)
+        self.linha_chamada = fn.args[-1]
+        self.linha_chamada.name = "linha_chamada"
+        nome = self.texto(rec.nome)
+        self.devolvido = self.local(ret, "devolvido") if rec.retorno is not None else None
+        self.garante = depois_de(ctx, P.GARANTE)
+        exige = depois_de(ctx, P.EXIGE)
+        if exige is not None:
+            self.falha_se(self.b.not_(self.val(exige)), "qp_erro_exige", self.linha_chamada, nome)
         self.bloco(ctx.bloco())
-        ret = s.tipo.retorno
-        if ret is VAZIO:
-            self.terminar('ret void')
-        else:
-            self.terminar(f'ret {ty(ret)} {self.valor_inicial(ret)}')
-        cab = f'define {ty(ret)} {s.nome_ir}({", ".join(params)}) {{'
-        return '\n'.join([cab, 'entrada:'] + self.alocacoes + self.corpo + ['}', ''])
+        if not self.terminado():
+            if rec.retorno is not None:
+                self.chama("qp_erro_sem_devolva", self.linha_chamada, nome)
+                self.b.unreachable()
+            else:
+                self.b.ret_void()
+        self.fecha_funcao()
+        (self.fn, self.ba, self.b, self.inicio, self.saidas, self.rec, self.garante,
+         self.devolvido, self.linha_chamada) = salvo
 
-    # ================================================== ITEM I: valores iniciais
-    def valor_inicial(self, t):
-        if isinstance(t, T.Faixa):
-            return str(t.lo) if t.base is INTEIRO else real_ir(t.lo)
-        b = T.base(t)
-        if b is INTEIRO: return '0'
-        if b is REAL: return real_ir(0.0)
-        if b is LOGICO: return 'false'
-        if b is TEXTO: return self.cadeia('')
-        raise ValueError(t)
+    # ------------------------------------------------------------ sentenças
 
-    def inicializar(self, ptr, t):
-        """Guarda em ptr o valor inicial do tipo (também em cada elemento e campo)."""
-        if t.escalar:
-            self.emitir(f'store {ty(t)} {self.valor_inicial(t)}, ptr {ptr}')
-        elif T.zero_inicial(t):
-            p, n = self.temp(), self.temp()
-            self.emitir(f'{p} = getelementptr {ty(t)}, ptr null, i32 1')
-            self.emitir(f'{n} = ptrtoint ptr {p} to i64')
-            self.emitir(f'call void @llvm.memset.p0.i64(ptr {ptr}, i8 0, i64 {n}, i1 false)')
-        elif isinstance(t, T.Ficha):
-            for k, ct in enumerate(t.campos.values()):
-                q = self.temp()
-                self.emitir(f'{q} = getelementptr {ty(t)}, ptr {ptr}, i32 0, i32 {k}')
-                self.inicializar(q, ct)
-        else:                                  # fileira cujo valor inicial não é zero
-            i = self.alocar(INTEIRO, 'i_ini')
-            self.emitir(f'store i32 0, ptr {i}')
-            cond, corpo, fim = self.novo('ini.cond'), self.novo('ini.corpo'), self.novo('ini.fim')
-            self.rotulo(cond)
-            v, c = self.temp(), self.temp()
-            self.emitir(f'{v} = load i32, ptr {i}')
-            self.emitir(f'{c} = icmp slt i32 {v}, {t.tamanho}')
-            self.terminar(f'br i1 {c}, label %{corpo}, label %{fim}')
-            self.rotulo(corpo)
-            q = self.temp()
-            self.emitir(f'{q} = getelementptr {ty(t)}, ptr {ptr}, i32 0, i32 {v}')
-            self.inicializar(q, t.elemento)
-            w = self.temp()
-            self.emitir(f'{w} = add i32 {v}, 1')
-            self.emitir(f'store i32 {w}, ptr {i}')
-            self.terminar(f'br label %{cond}')
-            self.rotulo(fim)
-
-    # ======================================================= ITEM IV: sentenças
     def bloco(self, ctx):
         for s in ctx.sentenca():
             self.sentenca(s)
 
     def sentenca(self, ctx):
-        """Despacha para s_<Regra> conforme o tipo da sentença."""
-        filho = ctx.getChild(0)
-        getattr(self, 's_' + type(filho).__name__[:-len('Context')])(filho)
+        s = regras(ctx)[0]
+        {
+            P.DeclaracaoContext: self.declaracao,
+            P.AtribuicaoContext: self.atribuicao,
+            P.ChamadaContext: self.chamada,
+            P.CondicionalContext: self.condicional,
+            P.ConformeContext: self.conforme,
+            P.DuranteContext: self.durante,
+            P.ConteContext: self.conte,
+            P.InterrupcaoContext: self.interrupcao,
+            P.RetornoContext: self.retorno,
+        }[type(s)](s)
 
-    def s_Declaracao(self, ctx):
-        s = getattr(ctx, 'simbolo', None)
-        if s is None or s.categoria == 'const':     # constante: o valor vai direto no uso
-            return
-        if not s.global_:
-            s.nome_ir = self.alocar(s.tipo, s.nome)
-            if not ctx.VALE():
-                self.inicializar(s.nome_ir, s.tipo)
-        if ctx.VALE():
-            v = self.convertido(ctx.expr(), s.tipo, ctx.start.line)
-            self.emitir(f'store {ty(s.tipo)} {v}, ptr {s.nome_ir}')
+    def declaracao(self, ctx):
+        sim = ctx.sim
+        tipo = self.lt(sim.tipo)
+        if sim.glob:
+            g = ir.GlobalVariable(self.m, tipo, self.m.get_unique_name("qg_" + nome_ir(sim.nome)))
+            g.initializer = ir.Constant(tipo, None)
+            sim.ir = g
+        else:
+            sim.ir = self.local(tipo, nome_ir(sim.nome))
+        if ctx.expr() is not None:
+            self.guarda(sim.ir, ctx.expr(), sim.tipo, ctx.start.line)
+        else:
+            self.inicializa(sim.ir, sim.tipo)
 
-    def s_Atribuicao(self, ctx):
-        """alvo recebe expr: calcula o valor, depois o endereço, e faz store."""
+    def inicializa(self, ptr, t):
+        """Valor inicial do tipo: 0, 0.0, "", mentira, ou o limite inferior da faixa."""
+        if isinstance(t, Faixa):
+            self.b.store(self.const(t, t.lo), ptr)
+        elif isinstance(t, Ficha):
+            for (_, tc, i) in t.campos.values():
+                self.inicializa(self.b.gep(ptr, [self.L(0), self.L(i)]), tc)
+        elif isinstance(t, Fileira):
+            n = t.hi - t.lo + 1
+            antes = self.b.block
+            cond, corpo, fim = self.bloco_novo("ini.cond"), self.bloco_novo("ini.corpo"), self.bloco_novo("ini.fim")
+            self.b.branch(cond)
+            self.segue_em(cond)
+            i = self.b.phi(I32, "i")
+            i.add_incoming(self.L(0), antes)
+            self.b.cbranch(self.b.icmp_signed("<", i, self.L(n)), corpo, fim)
+            self.segue_em(corpo)
+            self.inicializa(self.b.gep(ptr, [self.L(0), i]), t.elem)
+            i.add_incoming(self.b.add(i, self.L(1)), self.b.block)
+            self.b.branch(cond)
+            self.segue_em(fim)
+        else:
+            self.b.store(self.const(t, "" if t is TEXTO else 0), ptr)
+
+    def guarda(self, ptr, expr, tdest, linha):
+        if isinstance(tdest, Ficha):
+            origem, _ = self.lugar_expr(expr)
+            self.b.store(self.b.load(origem.ptr), ptr)
+        else:
+            self.b.store(self.valor_para(expr, tdest, linha), ptr)
+
+    def valor_para(self, expr, tdest, linha):
+        """Valor da expressão convertido para tdest (inteiro->real e conferência de faixa)."""
+        if expr.est is not None:
+            return self.const(tdest, expr.est)      # já conferido na compilação
+        return self.converte(self.val(expr), expr.t, tdest, linha)
+
+    def converte(self, v, torig, tdest, linha):
+        if base(tdest) is REAL and base(torig) is INTEIRO:
+            v = self.b.sitofp(v, F64)
+        if isinstance(tdest, Faixa) and torig is not tdest:
+            if tdest.base is INTEIRO:
+                v = self.chama("qp_confere_inteiro", v, self.L(tdest.lo), self.L(tdest.hi), self.texto(tdest.nome), self.L(linha))
+            else:
+                v = self.chama("qp_confere_real", v, ir.Constant(F64, float(tdest.lo)), ir.Constant(F64, float(tdest.hi)),
+                               self.texto(tdest.nome), self.L(linha))
+        return v
+
+    def atribuicao(self, ctx):
         alvo = ctx.alvo()
-        t = alvo.tipo
-        v = self.convertido(ctx.expr(), t, ctx.start.line)
-        ptr, _ = self.endereco(alvo.simbolo, alvo.seletor(), alvo.ID().getText())
-        self.emitir(f'store {ty(t)} {v}, ptr {ptr}')
+        lugar, t = self.lugar(alvo.sim, alvo.seletor(), ctx.start.line)
+        self.guarda(lugar.ptr, ctx.expr(), t, ctx.start.line)
 
-    def s_Chamada(self, ctx):
-        self.chamada(ctx)
-
-    def s_Condicional(self, ctx):
-        """quando C << A >> contrario << B >>  ->  br C, entao, senao ... fim_quando"""
-        fim = self.novo('fim_quando')
-        self._condicional(ctx, fim)
-        self.rotulo(fim)
-
-    def _condicional(self, ctx, fim):
-        c = self.valor(ctx.expr())
-        entao, senao = self.novo('entao'), self.novo('senao')
+    def condicional(self, ctx):
         blocos = ctx.bloco()
-        tem_senao = ctx.condicional() is not None or len(blocos) == 2
-        self.terminar(f'br i1 {c}, label %{entao}, label %{senao if tem_senao else fim}')
-        self.rotulo(entao)
+        c = self.val(ctx.expr())
+        entao, senao, fim = self.bloco_novo("quando"), self.bloco_novo("contrario"), self.bloco_novo("fim.quando")
+        self.b.cbranch(c, entao, senao)
+        self.segue_em(entao)
         self.bloco(blocos[0])
-        self.terminar(f'br label %{fim}')
-        if tem_senao:
-            self.rotulo(senao)
-            if ctx.condicional() is not None:  # contrario quando ...
-                self._condicional(ctx.condicional(), fim)
-            else:
-                self.bloco(blocos[1])
-                self.terminar(f'br label %{fim}')
+        if not self.terminado():
+            self.b.branch(fim)
+        self.segue_em(senao)
+        if ctx.condicional() is not None:
+            self.condicional(ctx.condicional())
+        elif len(blocos) > 1:
+            self.bloco(blocos[1])
+        if not self.terminado():
+            self.b.branch(fim)
+        self.segue_em(fim)
 
-    def s_Durante(self, ctx):
-        """durante C << A >>  ->  cond: br C, corpo, fim / corpo: A; br cond"""
-        cond, corpo, fim = self.novo('durante.cond'), self.novo('durante.corpo'), self.novo('durante.fim')
-        self.rotulo(cond)
-        c = self.valor(ctx.expr())
-        self.terminar(f'br i1 {c}, label %{corpo}, label %{fim}')
-        self.rotulo(corpo)
-        self.lacos.append(fim)
+    def durante(self, ctx):
+        cond = self.bloco_novo("durante.cond")
+        self.b.branch(cond)
+        self.segue_em(cond)
+        c = self.val(ctx.expr())
+        corpo, fim = self.bloco_novo("durante.corpo"), self.bloco_novo("durante.fim")
+        self.b.cbranch(c, corpo, fim)
+        self.segue_em(corpo)
+        self.saidas.append(fim)
         self.bloco(ctx.bloco())
-        self.lacos.pop()
-        self.terminar(f'br label %{cond}')
-        self.rotulo(fim)
+        self.saidas.pop()
+        if not self.terminado():
+            self.b.branch(cond)
+        self.segue_em(fim)
 
-    def s_Conte(self, ctx):
-        """conte i em A até B pulando P << corpo >> (A e B avaliados uma vez só)."""
-        ini = self.convertido(ctx.expr(0), INTEIRO, ctx.start.line)
-        lim = self.convertido(ctx.expr(1), INTEIRO, ctx.start.line)
-        passo = int(ctx.INT_LIT().getText()) * (-1 if ctx.MENOS() else 1) if ctx.PULANDO() else 1
-        compara = 'sle' if passo > 0 else 'sge'
-        s = ctx.simbolo
-        s.nome_ir = self.alocar(INTEIRO, s.nome)
-        fim_reg = self.alocar(INTEIRO, s.nome + '_fim')
-        self.emitir(f'store i32 {ini}, ptr {s.nome_ir}')
-        self.emitir(f'store i32 {lim}, ptr {fim_reg}')
-        cond, corpo, prox, fim = (self.novo('conte.cond'), self.novo('conte.corpo'),
-                                  self.novo('conte.prox'), self.novo('conte.fim'))
-        self.rotulo(cond)
-        v, f, c = self.temp(), self.temp(), self.temp()
-        self.emitir(f'{v} = load i32, ptr {s.nome_ir}')
-        self.emitir(f'{f} = load i32, ptr {fim_reg}')
-        self.emitir(f'{c} = icmp {compara} i32 {v}, {f}')
-        self.terminar(f'br i1 {c}, label %{corpo}, label %{fim}')
-        self.rotulo(corpo)
-        self.lacos.append(fim)
+    def conte(self, ctx):
+        exprs = ctx.expr()
+        sim = ctx.sim
+        sim.ir = self.local(I32, nome_ir(sim.nome))
+        inicio = self.valor_para(exprs[0], INTEIRO, ctx.start.line)
+        final = self.valor_para(exprs[1], INTEIRO, ctx.start.line)   # calculado uma vez só
+        self.b.store(inicio, sim.ir)
+        cond, corpo, fim = self.bloco_novo("conte.cond"), self.bloco_novo("conte.corpo"), self.bloco_novo("conte.fim")
+        self.b.branch(cond)
+        self.segue_em(cond)
+        i = self.b.load(sim.ir)
+        self.b.cbranch(self.b.icmp_signed("<=" if ctx.passo > 0 else ">=", i, final), corpo, fim)
+        self.segue_em(corpo)
+        self.saidas.append(fim)
         self.bloco(ctx.bloco())
-        self.lacos.pop()
-        self.rotulo(prox)
-        # a próxima volta é decidida em 64 bits: somar o passo nunca dá a volta no inteiro
-        v2, w, nx, f2, f64, ok, nv = (self.temp() for _ in range(7))
-        self.emitir(f'{v2} = load i32, ptr {s.nome_ir}')
-        self.emitir(f'{w} = sext i32 {v2} to i64')
-        self.emitir(f'{nx} = add i64 {w}, {passo}')
-        self.emitir(f'{f2} = load i32, ptr {fim_reg}')
-        self.emitir(f'{f64} = sext i32 {f2} to i64')
-        self.emitir(f'{ok} = icmp {compara} i64 {nx}, {f64}')
-        self.emitir(f'{nv} = trunc i64 {nx} to i32')
-        self.emitir(f'store i32 {nv}, ptr {s.nome_ir}')
-        self.terminar(f'br i1 {ok}, label %{corpo}, label %{fim}')
-        self.rotulo(fim)
+        self.saidas.pop()
+        passo = self.bloco_novo("conte.passo")
+        if not self.terminado():
+            self.b.branch(passo)
+        self.segue_em(passo)
+        r = self.b.sadd_with_overflow(self.b.load(sim.ir), self.L(ctx.passo))
+        continua = self.bloco_novo("conte.avanca")
+        self.b.cbranch(self.b.extract_value(r, 1), fim, continua)   # o avanço nunca estoura: o laço termina
+        self.segue_em(continua)
+        self.b.store(self.b.extract_value(r, 0), sim.ir)
+        self.b.branch(cond)
+        self.segue_em(fim)
 
-    def s_Interrupcao(self, ctx):
-        """basta: salta para o fim do laço mais interno."""
-        self.terminar(f'br label %{self.lacos[-1]}')
-
-    def s_Retorno(self, ctx):
-        r = ctx.receita
-        if r.tipo.retorno is VAZIO:
-            self.terminar('ret void')
-            return
-        v = self.convertido(ctx.expr(), r.tipo.retorno, ctx.start.line)
-        self.terminar(f'ret {ty(r.tipo.retorno)} {v}')
-
-    # ===================================== conversão inteiro->real e faixas
-    def converter(self, v, de, para):
-        if T.base(para) is REAL and T.base(de) is INTEIRO:
-            if v.lstrip('-').isdigit():        # constante: converte já
-                return real_ir(int(v))
-            r = self.temp()
-            self.emitir(f'{r} = sitofp i32 {v} to double')
-            return r
-        return v
-
-    def convertido(self, expr_ctx, destino, linha):
-        """Valor da expressão já convertido para o destino e verificado contra a faixa."""
-        v = self.valor(expr_ctx)
-        v = self.converter(v, expr_ctx.tipo, destino)
-        if isinstance(destino, T.Faixa) and expr_ctx.const is None:
-            self.verificar_faixa(v, destino, linha)
-        return v
-
-    def verificar_faixa(self, v, t, linha):
-        if t.base is INTEIRO:
-            self.emitir(f'call void {self.usar("faixa_i32")}(i32 {v}, i32 {t.lo}, i32 {t.hi}, '
-                        f'i32 {linha}, ptr {self.cadeia(t.nome)})')
-        else:
-            self.emitir(f'call void {self.usar("faixa_f64")}(double {v}, double {real_ir(t.lo)}, '
-                        f'double {real_ir(t.hi)}, i32 {linha}, ptr {self.cadeia(t.nome)})')
-
-    # ============================================ endereços: v@i e r:campo
-    def endereco(self, simb, seletores, nome):
-        """Endereço de nome@i:campo...; devolve (ptr, tipo). Índice variável é
-        verificado em tempo de execução por @__qp_indice."""
-        ptr, t = simb.nome_ir, simb.tipo
-        caminho = nome
-        for sel in seletores:
-            tb = sel.tipo_base
-            q = self.temp()
-            if sel.ARROBA():
-                idx = sel.indice()
-                if idx.const is not None:
-                    off = str(idx.const - tb.lo)
+    def conforme(self, ctx):
+        v = self.val(ctx.expr())
+        fim = self.bloco_novo("fim.conforme")
+        for ramo in ctx.ramo():
+            corpo, prox = self.bloco_novo("sendo"), self.bloco_novo("sendo.prox")
+            cond = ir.Constant(I1, 0)
+            for (a, b) in ramo.intervalos:
+                if a == b:
+                    c = self.b.icmp_signed("==", v, self.L(a))
                 else:
-                    if idx.ID():
-                        iv = self.carregar_simbolo(idx.simbolo)
-                    else:
-                        iv = self.valor(idx.expr())
-                    off = self.temp()
-                    self.emitir(f'{off} = call i32 {self.usar("indice")}(i32 {iv}, i32 {tb.lo}, '
-                                f'i32 {tb.hi}, i32 {sel.start.line}, ptr {self.cadeia(caminho)})')
-                self.emitir(f'{q} = getelementptr {ty(tb)}, ptr {ptr}, i32 0, i32 {off}')
-                t = tb.elemento
-            else:
-                self.emitir(f'{q} = getelementptr {ty(tb)}, ptr {ptr}, i32 0, i32 {sel.indice_campo}')
-                t = list(tb.campos.values())[sel.indice_campo]
-            ptr = q
-            caminho += sel.getText()
-        return ptr, t
+                    c = self.b.and_(self.b.icmp_signed(">=", v, self.L(a)), self.b.icmp_signed("<=", v, self.L(b)))
+                cond = self.b.or_(cond, c)
+            self.b.cbranch(cond, corpo, prox)
+            self.segue_em(corpo)
+            self.bloco(ramo.bloco())
+            if not self.terminado():
+                self.b.branch(fim)
+            self.segue_em(prox)
+        if ctx.CONTRARIO() is not None:
+            self.bloco(ctx.bloco())
+        if not self.terminado():
+            self.b.branch(fim)
+        self.segue_em(fim)
 
-    def endereco_lvalue(self, expr_ctx):
-        """Endereço do argumento passado por referência (fileira ou ficha)."""
-        lv = self.lvalue(expr_ctx)
-        return self.endereco(lv.primaria().simbolo, lv.seletor(), lv.primaria().ID().getText())
+    def interrupcao(self, ctx):
+        saida = self.saidas[-1]
+        if ctx.expr() is not None:
+            segue = self.bloco_novo("basta.nao")
+            self.b.cbranch(self.val(ctx.expr()), saida, segue)
+            self.segue_em(segue)
+        else:
+            self.b.branch(saida)
+            self.depois_de_salto()
 
-    @staticmethod
-    def lvalue(ctx):
-        c = ctx
-        while not isinstance(c, P.PosfixaContext):
-            c = c.getChild(0)
-        return c
-
-    def carregar_simbolo(self, s):
-        if s.categoria == 'const':
-            return self.literal(s.valor, s.tipo)
-        r = self.temp()
-        self.emitir(f'{r} = load {ty(s.tipo)}, ptr {s.nome_ir}')
-        return r
-
-    def literal(self, v, t):
-        b = T.base(t)
-        if b is INTEIRO: return str(int(v))
-        if b is REAL: return real_ir(v)
-        if b is LOGICO: return 'true' if v else 'false'
-        return self.cadeia(v)
-
-    # ============================================== chamadas (itens III e V)
-    def chamada(self, ctx):
-        """f[args] -> call. Devolve o registrador do resultado (None se não há)."""
-        args = ctx.argumento()
-        if ctx.nativa:
-            return self.nativa(ctx, ctx.nativa, args)
-        s = ctx.simbolo
-        partes = []
-        for (pn, pt), a in zip(s.tipo.parametros, args):
-            if isinstance(pt, (T.Fileira, T.Ficha)):
-                ptr, _ = self.endereco_lvalue(a.expr())
-                partes.append(f'ptr {ptr}')
-            else:
-                v = self.convertido(a.expr(), pt, ctx.start.line)
-                partes.append(f'{ty(pt)} {v}')
-        if s.tem_exige:
-            partes.append(f'i32 {ctx.start.line}')
-        ret = s.tipo.retorno
-        if ret is VAZIO:
-            self.emitir(f'call void {s.nome_ir}({", ".join(partes)})')
-            return None
-        r = self.temp()
-        self.emitir(f'{r} = call {ty(ret)} {s.nome_ir}({", ".join(partes)})')
-        return r
-
-    def nativa(self, ctx, nome, args):
-        """Funções nativas (item III da especificação)."""
+    def retorno(self, ctx):
+        rec = self.rec
         linha = ctx.start.line
-        if nome in ('mostre', 'exiba'):
-            valores = []
-            for a in args:                     # 1º: avalia, da esquerda para a direita
-                t = T.base(a.expr().tipo)
-                v = self.valor(a.expr())
-                if t in (INTEIRO, REAL) and (t is REAL or a.casas is not None):
-                    v = self.converter(v, t, REAL)
-                valores.append((a, t, v))
-            for a, t, v in valores:            # 2º: escreve
-                if t is INTEIRO and a.casas is None:
-                    self.emitir(f'call void {self.usar("escreve_i32")}(i32 {v})')
-                elif t in (INTEIRO, REAL):
-                    casas = 2 if a.casas is None else a.casas
-                    self.emitir(f'call void {self.usar("escreve_f64")}(double {v}, i32 {casas})')
-                elif t is TEXTO:
-                    self.emitir(f'call void {self.usar("escreve_txt")}(ptr {v})')
-                else:
-                    self.emitir(f'call void {self.usar("escreve_log")}(i1 {v})')
-            if nome == 'mostre':
-                self.emitir(f'call void {self.usar("nova_linha")}()')
-            return None
-        r = self.temp()
-        if nome == 'pegue_inteiro':
-            self.emitir(f'{r} = call i32 {self.usar("pegue_i32")}(i32 {linha})')
-        elif nome == 'pegue_real':
-            self.emitir(f'{r} = call double {self.usar("pegue_f64")}(i32 {linha})')
-        elif nome == 'pegue_texto':
-            self.emitir(f'{r} = call ptr {self.usar("pegue_txt")}()')
-        elif nome == 'acabou':
-            self.emitir(f'{r} = call i1 {self.usar("acabou")}()')
-        elif nome in ('soma_de', 'produto_de', 'maior_de', 'menor_de', 'media_de'):
-            ptr, ft = self.endereco_lvalue(args[0].expr())
-            el = ty(ft.elemento)
-            self.reducoes.add((nome, el))
-            rt = 'double' if nome == 'media_de' else el
-            self.emitir(f'{r} = call {rt} @__qp_{nome}_{el}(ptr {ptr}, i32 {ft.tamanho})')
-        elif nome == 'comprimento':
-            v = self.valor(args[0].expr())
-            n = self.temp()
-            self.emitir(f'{n} = call i64 @strlen(ptr {v})')
-            self.emitir(f'{r} = trunc i64 {n} to i32')
-        elif nome == 'raiz':
-            v = self.converter(self.valor(args[0].expr()), args[0].expr().tipo, REAL)
-            self.emitir(f'{r} = call double {self.usar("raiz")}(double {v}, i32 {linha})')
-        elif nome == 'absoluto':
-            t = T.base(args[0].expr().tipo)
-            v = self.valor(args[0].expr())
-            if t is INTEIRO:
-                self.emitir(f'{r} = call i32 @llvm.abs.i32(i32 {v}, i1 false)')
-            else:
-                self.emitir(f'{r} = call double @llvm.fabs.f64(double {v})')
-        elif nome == 'inteiro_de':
-            t = args[0].expr().tipo
-            v = self.valor(args[0].expr())
-            if T.base(t) is INTEIRO:
-                return v
-            self.emitir(f'{r} = fptosi double {v} to i32')
-        else:                                  # tamanho e índices: já calculados
-            return str(ctx.valor_nativo)
-        return r
-
-    # ===================================================== ITEM II: expressões
-    # Cada x_<Regra> gera o código de um nível da gramática e devolve o
-    # registrador (ou a constante) com o resultado.
-    def valor(self, ctx):
-        c = getattr(ctx, 'const', None)
-        if c is not None and T.base(ctx.tipo) in (INTEIRO, REAL, LOGICO):
-            return self.literal(c, ctx.tipo)       # expressão constante: valor pronto
-        return getattr(self, 'x_' + type(ctx).__name__[:-len('Context')])(ctx)
-
-    def x_Expr(self, ctx):
-        return self.valor(ctx.ou())
-
-    def x_Ou(self, ctx):
-        return self._logica(ctx.e(), True)
-
-    def x_E(self, ctx):
-        return self._logica(ctx.nao(), False)
-
-    def _logica(self, filhos, curto_em):
-        """.e. / .ou. com curto-circuito (resultado guardado numa alloca)."""
-        if len(filhos) == 1:
-            return self.valor(filhos[0])
-        res = self.alocar(LOGICO, 'logico')
-        fim = self.novo('logico.fim')
-        for k, f in enumerate(filhos):
-            v = self.valor(f)
-            self.emitir(f'store i1 {v}, ptr {res}')
-            if k < len(filhos) - 1:
-                prox = self.novo('logico.prox')
-                if curto_em:
-                    self.terminar(f'br i1 {v}, label %{fim}, label %{prox}')
-                else:
-                    self.terminar(f'br i1 {v}, label %{prox}, label %{fim}')
-                self.rotulo(prox)
-        self.rotulo(fim)
-        r = self.temp()
-        self.emitir(f'{r} = load i1, ptr {res}')
-        return r
-
-    def x_Nao(self, ctx):
-        if ctx.NAO() is None:
-            return self.valor(ctx.igualdade())
-        v = self.valor(ctx.nao())
-        r = self.temp()
-        self.emitir(f'{r} = xor i1 {v}, true')
-        return r
-
-    def x_Igualdade(self, ctx):
-        rs = ctx.relacional()
-        if len(rs) == 1:
-            return self.valor(rs[0])
-        return self._comparar(ctx.getChild(1).getText(), rs[0], rs[1])
-
-    def x_Relacional(self, ctx):
-        ads = ctx.aditiva()
-        if len(ads) == 1:
-            return self.valor(ads[0])
-        return self._comparar(ctx.getChild(1).getText(), ads[0], ads[1])
-
-    def _comparar(self, op, a_ctx, b_ctx):
-        """= ~= < <= > >=: icmp (inteiro, lógico, texto via strcmp) ou fcmp (real)."""
-        ta, tb = T.base(a_ctx.tipo), T.base(b_ctx.tipo)
-        a, b = self.valor(a_ctx), self.valor(b_ctx)
-        r = self.temp()
-        inteiro = {'=': 'eq', '~=': 'ne', '<': 'slt', '<=': 'sle', '>': 'sgt', '>=': 'sge'}
-        if ta is TEXTO:
-            k = self.temp()
-            self.emitir(f'{k} = call i32 @strcmp(ptr {a}, ptr {b})')
-            self.emitir(f'{r} = icmp {inteiro[op]} i32 {k}, 0')
-        elif REAL in (ta, tb):
-            a, b = self.converter(a, ta, REAL), self.converter(b, tb, REAL)
-            pred = {'=': 'oeq', '~=': 'une', '<': 'olt', '<=': 'ole', '>': 'ogt', '>=': 'oge'}[op]
-            self.emitir(f'{r} = fcmp {pred} double {a}, {b}')
+        if rec.retorno is None:
+            self.b.ret_void()
         else:
-            self.emitir(f'{r} = icmp {inteiro[op]} {ty(ta)} {a}, {b}')
-        return r
+            v = self.valor_para(ctx.expr(), rec.retorno, linha)
+            if self.garante is not None:
+                self.b.store(v, self.devolvido)
+                self.falha_se(self.b.not_(self.val(self.garante)), "qp_erro_garante", self.L(linha), self.texto(rec.nome))
+            self.b.ret(v)
+        self.depois_de_salto()
 
-    def x_Aditiva(self, ctx):
-        return self._aritmetica(ctx, ctx.mult())
+    # ------------------------------------------------------------ chamadas
 
-    def x_Mult(self, ctx):
-        return self._aritmetica(ctx, ctx.unaria())
-
-    def _aritmetica(self, ctx, filhos):
-        """+ - * / quociente resto, da esquerda para a direita. Divisor que não é
-        constante diferente de zero é verificado em tempo de execução."""
-        v = self.valor(filhos[0])
-        t = T.base(filhos[0].tipo)
-        for k in range(1, len(filhos)):
-            op = ctx.getChild(2 * k - 1).getSymbol()
-            f = filhos[k]
-            u, tu = self.valor(f), T.base(f.tipo)
-            o = op.text
-            r = self.temp()
-            if o in ('quociente', 'resto'):
-                if f.const is None or f.const == 0:
-                    self.emitir(f'call void {self.usar("divisor_i32")}(i32 {u}, i32 {op.line})')
-                self.emitir(f'{r} = {"sdiv" if o == "quociente" else "srem"} i32 {v}, {u}')
-                t = INTEIRO
-            elif o == '/' or REAL in (t, tu):
-                a, b = self.converter(v, t, REAL), self.converter(u, tu, REAL)
-                if o == '/' and (f.const is None or f.const == 0):
-                    self.emitir(f'call void {self.usar("divisor_f64")}(double {b}, i32 {op.line})')
-                instr = {'+': 'fadd', '-': 'fsub', '*': 'fmul', '/': 'fdiv'}[o]
-                self.emitir(f'{r} = {instr} double {a}, {b}')
-                t = REAL
+    def chamada(self, ctx):
+        linha = ctx.start.line
+        if ctx.nativa is not None:
+            return self.nativa(ctx, ctx.nativa, ctx.argumento(), linha)
+        rec = ctx.rec
+        args = []
+        for a, p in zip(ctx.argumento(), rec.params):
+            e = a.expr(0)
+            if isinstance(p.tipo, Fileira):
+                vista, _ = self.lugar_expr(e)
+                d = ir.Constant(self.descritor(p.tipo.elem), ir.Undefined)
+                d = self.b.insert_value(d, vista.p0, 0)
+                d = self.b.insert_value(d, vista.lo, 1)
+                args.append(self.b.insert_value(d, vista.hi, 2))
+            elif isinstance(p.tipo, Ficha) or p.muda:
+                args.append(self.lugar_expr(e)[0].ptr)
             else:
-                instr = {'+': 'add', '-': 'sub', '*': 'mul'}[o]
-                self.emitir(f'{r} = {instr} i32 {v}, {u}')
-                t = INTEIRO
-            v = r
+                args.append(self.valor_para(e, p.tipo, linha))
+        args.append(self.L(linha))
+        return self.b.call(rec.ir, args)
+
+    def tamanho_vista(self, v):
+        return self.b.add(self.b.sub(v.hi, v.lo), self.L(1))
+
+    def real(self, v, t):
+        return self.b.sitofp(v, F64) if base(t) is INTEIRO else v
+
+    def nativa(self, ctx, n, args, linha):
+        L = self.L(linha)
+        if n in ("mostre", "exiba"):
+            for a, casas in zip(args, ctx.casas):
+                e = a.expr(0)
+                t, v = base(e.t), self.val(e)
+                if t is INTEIRO and casas is None:
+                    self.chama("qp_mostra_inteiro", v)
+                elif t in (INTEIRO, REAL):
+                    self.chama("qp_mostra_real", self.real(v, t), self.L(2 if casas is None else casas))
+                elif t is TEXTO:
+                    self.chama("qp_mostra_texto", v)
+                else:
+                    self.chama("qp_mostra_logico", self.b.zext(v, I8))
+            if n == "mostre":
+                self.chama("qp_nova_linha")
+            return None
+        if n == "pegue_inteiro":
+            return self.chama("qp_pegue_inteiro", L)
+        if n == "pegue_real":
+            return self.chama("qp_pegue_real", L)
+        if n == "pegue_texto":
+            return self.chama("qp_pegue_texto", L)
+        if n == "acabou":
+            return self.b.icmp_unsigned("!=", self.chama("qp_acabou"), ir.Constant(I8, 0))
+        e = args[0].expr(0)
+        if isinstance(e.t, Fileira):
+            v, t = self.lugar_expr(e)
+            if n == "tamanho":
+                return self.tamanho_vista(v)
+            if n == "primeiro_indice":
+                return v.lo
+            if n == "ultimo_indice":
+                return v.hi
+            sufixo = "inteiro" if base(t.elem) is INTEIRO else "real"
+            return self.chama(f"qp_{n[:-3]}_{sufixo}", v.p0, self.tamanho_vista(v), L)
+        x = self.val(e)
+        if n == "tamanho":
+            return self.chama("qp_tamanho_texto", x)
+        if n == "raiz":
+            return self.chama("qp_raiz", self.real(x, e.t), L)
+        if n == "absoluto":
+            return self.chama("qp_absoluto", x, L) if base(e.t) is INTEIRO else self.chama("fabs", x)
+        return self.chama("qp_" + n, self.real(x, e.t), L)          # inteiro_de, arredonde
+
+    # ------------------------------------------------------------ lugares (fileiras, posições, campos)
+
+    def lugar_inicial(self, sim):
+        t = sim.tipo
+        if isinstance(t, Fileira):
+            if sim.tipo_sim == "param":
+                d = sim.ir
+                return Vista(self.b.extract_value(d, 0), self.b.extract_value(d, 1), self.b.extract_value(d, 2))
+            return Vista(self.b.gep(sim.ir, [self.L(0), self.L(0)]), self.L(t.lo), self.L(t.hi))
+        return Ponteiro(sim.ir)
+
+    def lugar(self, sim, seletores, linha):
+        lugar, t = self.lugar_inicial(sim), sim.tipo
+        for s in seletores:
+            lugar, t = self.aplica(lugar, t, s, linha)
+        return lugar, t
+
+    def lugar_expr(self, expr):
+        pf = posfixa_sozinha(expr)
+        prim = pf.primaria()
+        if prim.ID() is None:                          # (expr) entre parênteses
+            return self.lugar_expr(prim.expr())
+        return self.lugar(prim.sim, pf.seletor(), pf.start.line)
+
+    def indice(self, s):
+        if s.est is not None:
+            return self.L(s.est)
+        if isinstance(s, P.IndiceExprContext):
+            return self.val(s.expr())
+        v = self.b.load(s.sim.ir)
+        if isinstance(s, P.IndiceNomeNegativoContext):
+            v = self.negativo_inteiro(v, s.start.line)
         return v
 
-    def x_Unaria(self, ctx):
+    def aplica(self, lugar, t, s, linha):
+        if isinstance(s, P.CampoFichaContext):
+            tc = next(c[1] for c in t.campos.values() if c[2] == s.posicao)
+            ptr = self.b.gep(lugar.ptr, [self.L(0), self.L(s.posicao)])
+            if isinstance(tc, Fileira):
+                return Vista(self.b.gep(ptr, [self.L(0), self.L(0)]), self.L(tc.lo), self.L(tc.hi)), tc
+            return Ponteiro(ptr), tc
+        nome = self.texto(s.nome_base)
+        if isinstance(s, P.FatiaContext):
+            ea, eb = s.expr(0), s.expr(1)
+            a, b = self.valor_para(ea, INTEIRO, linha), self.valor_para(eb, INTEIRO, linha)
+            if not (ea.est is not None and eb.est is not None and t.tem_faixa):
+                self.chama("qp_confere_fatia", a, b, lugar.lo, lugar.hi, nome, self.L(linha))
+            p0 = self.b.gep(lugar.p0, [self.b.sub(a, lugar.lo)])
+            return Vista(p0, a, b), Fileira(t.elem)
+        i = self.indice(s)
+        if s.est is not None and t.tem_faixa:
+            pos = self.L(s.est - t.lo)                 # conferido na compilação
+        else:
+            pos = self.chama("qp_indice", i, lugar.lo, lugar.hi, nome, self.L(linha))
+        return Ponteiro(self.b.gep(lugar.p0, [pos])), t.elem
+
+    # ------------------------------------------------------------ expressões
+
+    def val(self, ctx):
+        """Valor de uma expressão escalar (ou de uma ficha, como struct)."""
+        if ctx.est is not None:
+            return self.const(ctx.t, ctx.est)
+        return {
+            P.ExprContext: self.v_passa,
+            P.OuContext: self.v_logica,
+            P.EContext: self.v_logica,
+            P.NaoContext: self.v_nao,
+            P.IgualdadeContext: self.v_comparacao,
+            P.RelacionalContext: self.v_comparacao,
+            P.AditivaContext: self.v_aritmetica,
+            P.MultContext: self.v_aritmetica,
+            P.UnariaContext: self.v_unaria,
+            P.PotenciaContext: self.v_potencia,
+            P.PosfixaContext: self.v_posfixa,
+            P.PrimariaContext: self.v_primaria,
+        }[type(ctx)](ctx)
+
+    def v_passa(self, ctx):
+        return self.val(regras(ctx)[0])
+
+    def v_logica(self, ctx):
+        ops = regras(ctx)
+        ou = isinstance(ctx, P.OuContext)
+        r = self.val(ops[0])
+        for o in ops[1:]:
+            antes = self.b.block
+            direita, fim = self.bloco_novo("ou.dir" if ou else "e.dir"), self.bloco_novo("ou.fim" if ou else "e.fim")
+            if ou:
+                self.b.cbranch(r, fim, direita)          # curto-circuito
+            else:
+                self.b.cbranch(r, direita, fim)
+            self.segue_em(direita)
+            d = self.val(o)
+            fim_dir = self.b.block
+            self.b.branch(fim)
+            self.segue_em(fim)
+            phi = self.b.phi(I1)
+            phi.add_incoming(ir.Constant(I1, 1 if ou else 0), antes)
+            phi.add_incoming(d, fim_dir)
+            r = phi
+        return r
+
+    def v_nao(self, ctx):
+        if ctx.OP_NAO() is None:
+            return self.val(regras(ctx)[0])
+        return self.b.not_(self.val(ctx.nao()))
+
+    def v_comparacao(self, ctx):
+        ops = regras(ctx)
+        if len(ops) == 1:
+            return self.val(ops[0])
+        op = COMPARACAO[tokens(ctx)[0].type]
+        a, b = self.val(ops[0]), self.val(ops[1])
+        ta, tb = base(ops[0].t), base(ops[1].t)
+        if ta is TEXTO:
+            return self.b.icmp_signed(op, self.chama("qp_compara_texto", a, b), self.L(0))
+        if ta is LOGICO:
+            return self.b.icmp_unsigned(op, a, b)
+        if ta is INTEIRO and tb is INTEIRO:
+            return self.b.icmp_signed(op, a, b)
+        a, b = self.real(a, ta), self.real(b, tb)
+        if op == "!=":
+            return self.b.fcmp_unordered(op, a, b)
+        return self.b.fcmp_ordered(op, a, b)
+
+    def v_aritmetica(self, ctx):
+        ops = regras(ctx)
+        if len(ops) == 1:
+            return self.val(ops[0])
+        sinais = tokens(ctx)
+        est, t = ops[0].est, base(ops[0].t)
+        acc = None if est is not None else self.val(ops[0])
+        for sinal, o in zip(sinais, ops[1:]):
+            tb = base(o.t)
+            if sinal.type in (P.QUOCIENTE, P.RESTO):
+                r = INTEIRO
+            elif sinal.type == P.BARRA:
+                r = REAL
+            else:
+                r = INTEIRO if (t is INTEIRO and tb is INTEIRO) else REAL
+            if est is not None and o.est is not None:      # parte estática: calculada aqui
+                est, t = Analisador.calcula(sinal.type, est, o.est, r), r
+                continue
+            if est is not None:
+                acc, est = self.const(t, est), None
+            acc = self.binaria(sinal.type, acc, t, self.val(o), tb, sinal.line, o.est)
+            t = r
+        return self.const(t, est) if est is not None else acc
+
+    def binaria(self, op, a, ta, b, tb, linha, b_est):
+        L = self.L(linha)
+        if op in (P.MAIS, P.MENOS, P.VEZES) and ta is INTEIRO and tb is INTEIRO:
+            f = {P.MAIS: self.b.sadd_with_overflow, P.MENOS: self.b.ssub_with_overflow,
+                 P.VEZES: self.b.smul_with_overflow}[op]
+            r = f(a, b)
+            self.falha_se(self.b.extract_value(r, 1), "qp_erro_estouro", L)
+            return self.b.extract_value(r, 0)
+        if op == P.QUOCIENTE:
+            return self.chama("qp_quociente", a, b, L)
+        if op == P.RESTO:
+            return self.chama("qp_resto", a, b, L)
+        a, b = self.real(a, ta), self.real(b, tb)
+        if op == P.MAIS:
+            return self.b.fadd(a, b)
+        if op == P.MENOS:
+            return self.b.fsub(a, b)
+        if op == P.VEZES:
+            return self.b.fmul(a, b)
+        if b_est is None or b_est == 0:                    # P.BARRA
+            self.falha_se(self.b.fcmp_ordered("==", b, ir.Constant(F64, 0.0)), "qp_erro_divisao", L)
+        return self.b.fdiv(a, b)
+
+    def negativo_inteiro(self, v, linha):
+        r = self.b.ssub_with_overflow(self.L(0), v)
+        self.falha_se(self.b.extract_value(r, 1), "qp_erro_estouro", self.L(linha))
+        return self.b.extract_value(r, 0)
+
+    def v_unaria(self, ctx):
         if ctx.MENOS() is None:
-            return self.valor(ctx.potencia())
-        v = self.valor(ctx.unaria())
-        r = self.temp()
-        if T.base(ctx.unaria().tipo) is REAL:
-            self.emitir(f'{r} = fneg double {v}')
-        else:
-            self.emitir(f'{r} = sub i32 0, {v}')
-        return r
+            return self.val(regras(ctx)[0])
+        filho = ctx.unaria()
+        v = self.val(filho)
+        if base(filho.t) is INTEIRO:
+            return self.negativo_inteiro(v, ctx.start.line)
+        return self.b.fneg(v)
 
-    def x_Potencia(self, ctx):
-        """a ^ b: inteiro com @__qp_pot_i32; real com @llvm.pow.f64."""
-        if ctx.POT() is None:
-            return self.valor(ctx.posfixa())
-        tb, te = T.base(ctx.posfixa().tipo), T.base(ctx.unaria().tipo)
-        b, e = self.valor(ctx.posfixa()), self.valor(ctx.unaria())
-        r = self.temp()
-        if tb is INTEIRO and te is INTEIRO:
-            self.emitir(f'{r} = call i32 {self.usar("pot_i32")}(i32 {b}, i32 {e}, '
-                        f'i32 {ctx.POT().getSymbol().line})')
-        else:
-            b, e = self.converter(b, tb, REAL), self.converter(e, te, REAL)
-            self.emitir(f'{r} = call double @llvm.pow.f64(double {b}, double {e})')
-        return r
+    def v_potencia(self, ctx):
+        ops = regras(ctx)
+        if len(ops) == 1:
+            return self.val(ops[0])
+        a, b = self.val(ops[0]), self.val(ops[1])
+        ta, tb = base(ops[0].t), base(ops[1].t)
+        L = self.L(ctx.start.line)
+        if ta is INTEIRO and tb is INTEIRO:
+            return self.chama("qp_potencia_inteiro", a, b, L)
+        return self.chama("qp_potencia_real", self.real(a, ta), self.real(b, tb), L)
 
-    def x_Posfixa(self, ctx):
-        prim = ctx.primaria()
+    def v_posfixa(self, ctx):
         if not ctx.seletor():
-            return self.valor(prim)
-        ptr, t = self.endereco(prim.simbolo, ctx.seletor(), prim.ID().getText())
-        r = self.temp()
-        self.emitir(f'{r} = load {ty(t)}, ptr {ptr}')
-        return r
+            return self.val(ctx.primaria())
+        lugar, _ = self.lugar_expr(ctx)
+        return self.b.load(lugar.ptr)
 
-    def x_Primaria(self, ctx):
-        if ctx.TEXTO_LIT():
-            return self.cadeia(decodificar_texto(ctx.TEXTO_LIT().getText()))
-        if ctx.chamada():
+    def v_primaria(self, ctx):
+        if ctx.DEVOLVIDO() is not None:
+            return self.b.load(self.devolvido)
+        if ctx.chamada() is not None:
             return self.chamada(ctx.chamada())
-        if ctx.ID():
-            return self.carregar_simbolo(ctx.simbolo)
-        if ctx.expr():
-            return self.valor(ctx.expr())
-        return self.literal(ctx.const, ctx.tipo)
+        if ctx.ID() is not None:
+            return self.b.load(ctx.sim.ir)
+        return self.val(ctx.expr())

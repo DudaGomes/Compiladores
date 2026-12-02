@@ -1,0 +1,16 @@
+# Erros semânticos de receitas, escopo e parâmetros
+x é real vale calcula[2]
+receita calcula usa n é inteiro dá real << devolva n / 2 >>
+receita incrementa usa n é inteiro <<
+    n recebe n + 1
+>>
+receita media usa v é fileira de real dá real <<
+    total é real vale soma_de[v]
+    total é real vale 0.0
+>>
+receita linha << mostre["----"] >>
+notas é fileira 1 até 3 de inteiro
+m é real vale media[notas]
+y é inteiro vale linha[]
+incrementa[1, 2]
+devolva 0

@@ -1,1 +1,1 @@
-Erro sintático na linha 5: para atribuir use 'recebe' (o '=' só compara)
+Erro sintático na linha 5: '=' só compara; a atribuição é feita com recebe (x recebe 5)

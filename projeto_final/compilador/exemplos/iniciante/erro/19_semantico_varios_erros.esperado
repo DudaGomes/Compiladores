@@ -1,0 +1,7 @@
+Erro semântico na linha 3: um real não vira inteiro sozinho; use inteiro_de[...] ou arredonde[...]
+Erro semântico na linha 5: não existe concatenação de texto; use mostre["total: ", n]
+Erro semântico na linha 6: valor 12.5 fora da faixa 0.0 até 10.0 do tipo 'Nota'
+Erro semântico na linha 7: estouro de inteiro (calculado na compilação)
+Erro semântico na linha 9: índice 4 fora da faixa 1 até 3 da fileira 'v'
+Erro semântico na linha 10: valores lógicos não são ordenados; use = ou ~=
+Erro semântico na linha 11: 'total' não foi declarado

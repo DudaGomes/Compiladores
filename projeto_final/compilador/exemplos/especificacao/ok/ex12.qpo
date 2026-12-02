@@ -1,0 +1,24 @@
+k é inteiro vale 1
+durante k <= 3 <<
+    exiba[k, " "]                    # 1 2 3
+    k recebe k + 1
+>>
+mostre[]
+
+conte i em 1 até 5 <<
+    exiba[i * i, " "]                # 1 4 9 16 25
+>>
+mostre[]
+
+conte i em 10 até 1 pulando -3 <<
+    exiba[i, " "]                    # 10 7 4 1
+>>
+mostre[]
+
+soma é inteiro vale 0
+durante .não. acabou[] <<             # lê até a entrada acabar ou aparecer um negativo
+    valor é inteiro vale pegue_inteiro[]
+    basta quando valor < 0
+    soma recebe soma + valor
+>>
+mostre["Soma: ", soma]

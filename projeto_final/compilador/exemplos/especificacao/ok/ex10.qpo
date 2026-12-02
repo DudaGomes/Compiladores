@@ -1,0 +1,8 @@
+nota é real vale pegue_real[]
+quando nota >= 7 <<
+    mostre["aprovado"]
+>> contrario quando nota >= 4 <<
+    mostre["recuperação"]
+>> contrario <<
+    mostre["reprovado"]
+>>

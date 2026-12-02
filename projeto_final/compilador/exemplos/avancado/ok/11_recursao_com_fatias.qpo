@@ -1,0 +1,15 @@
+# recursão sobre fatias e fileira de qualquer faixa
+receita soma_rec usa v é fileira de inteiro dá inteiro <<
+    quando tamanho[v] = 0 << devolva 0 >>
+    devolva v@(primeiro_indice[v]) + soma_rec[v@(primeiro_indice[v] + 1 até ultimo_indice[v])]
+>>
+receita maior_rec usa v é fileira de inteiro dá inteiro exige tamanho[v] > 0 <<
+    quando tamanho[v] = 1 << devolva v@(primeiro_indice[v]) >>
+    resto_maior é inteiro vale maior_rec[v@(primeiro_indice[v] + 1 até ultimo_indice[v])]
+    quando v@(primeiro_indice[v]) > resto_maior << devolva v@(primeiro_indice[v]) >>
+    devolva resto_maior
+>>
+w é fileira -2 até 4 de inteiro
+conte i em -2 até 4 << w@i recebe i * i - 3 >>
+mostre[soma_rec[w], " ", soma_de[w], " ", maior_rec[w], " ", maior_rec[w@(-2 até 0)]]
+mostre[soma_rec[w@(3 até 2)], " ", tamanho[w@(3 até 2)]]

@@ -1,11 +1,11 @@
-# Erro semântico: ficha passa por referência, então o argumento precisa ser
+# Erro semântico: o parâmetro é muda, então o argumento precisa ser
 # uma variável, posição ou campo; '(q)' é uma expressão entre parênteses
 ficha Ponto <<
     x é real
     y é real
 >>
 
-receita move usa p é Ponto, dx é real <<
+receita move usa muda p é Ponto, dx é real <<
     p:x recebe p:x + dx
 >>
 

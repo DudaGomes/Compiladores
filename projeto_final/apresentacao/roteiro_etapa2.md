@@ -2,38 +2,23 @@
 
 Compiladores, DC/UFPI, Prof. Glauber Dias Gonçalves.
 Dupla: **Maria Eduarda Farias Gomes** e **Pedro Henrique Coelho Mendes**.
-Apresentação em 01/12 ou 03/12; entrega do ZIP no SIGAA em 04/12.
+Apresentação em **02/12**; entrega do ZIP no SIGAA em 04/12.
 
-A Etapa 2 vale 6,0: seis itens de 1,0 cada (a até f). Os dois precisam estar presentes e saber
-explicar o compilador inteiro. Por isso cada um deve ensaiar também a parte do outro: o professor
-pode pedir a qualquer um "onde a função é feita?" ou "onde está declarado isso?".
+A Etapa 2 vale 6,0: seis itens de 1,0 cada (a até f). Os dois precisam estar presentes e saber explicar o compilador inteiro. Por isso cada um deve ensaiar também a parte do outro: o professor pode perguntar a qualquer um "onde isso é feito?".
 
-Situação conferida antes de escrever este roteiro (01/12): `python3 testar.py` deu
-**76 exemplos, 0 falha(s)**, com Python 3.14 (Homebrew), Python 3.9.6 (`/usr/bin/python3`) e
-Apple clang 21. Todos os comandos da seção 3 foram executados e as saídas mostradas aqui são as reais.
+O compilador segue a **especificação entregue** (a versão de 28 páginas, com `conforme`, `muda`, `garante` e fatias). Situação conferida em 01/12: `python3 testar.py` deu **114 exemplos, 0 falha(s)**, com e sem `clang`. Todos os comandos da seção 3 foram executados; as saídas reais estão em `apresentacao/demo_saidas.txt`.
 
 ---
 
 ## 0. Antes de entrar na sala (10 minutos antes)
 
-1. Abrir o **Terminal**, aumentar a fonte (`Cmd +` três vezes) e colar o bloco "Preparação" da seção 3.
-   Ele entra na pasta, confere o `python3` e o `clang` e cria os programas curtos da demonstração em
-   `/tmp/quipo_demo`. Assim nada precisa ser digitado ao vivo.
-2. Rodar `python3 testar.py` uma vez e conferir a última linha: `Total: 76 exemplos, 0 falha(s).`
-3. Abrir no editor (VS Code ou outro), nesta ordem, uma aba para cada arquivo:
-   `README.md`, `gramatica/QuipoLexer.g4`, `gramatica/QuipoParser.g4`, `docs/regras.md`,
-   `docs/traducao.md`, `docs/mapa_do_codigo.md`, `quipo.py`, `fase1_lexica.py`,
-   `fase2_sintatica.py`, `fase3_semantica.py`, `fase4_gerador_llvm.py`, `ambiente_execucao.py`,
-   `tabela_simbolos.py`, `tipos.py` (todos dentro de `projeto_final/compilador`).
-4. Deixar abertos, para o plano B: este roteiro em PDF e o arquivo `apresentacao/demo_saidas.txt`
-   (saída real de todos os comandos).
-5. Cuidado com o zsh do macOS: no terminal interativo, `#` **não** é comentário. Os comandos da
-   seção 3 não têm comentários na mesma linha; não acrescente.
-6. No editor, `Cmd+P` abre arquivo pelo nome e `Cmd+Shift+O` (ou `Cmd+F`) leva à função. No terminal,
-   `grep -n "def s_Conte" *.py` mostra arquivo e linha de qualquer função.
-7. O HD externo ("HD duda") já desmontou sozinho durante a preparação deste roteiro. Antes de
-   apresentar, confira com `ls "/Volumes/HD duda"` e tenha uma cópia da pasta no disco interno
-   (seção 5).
+1. Abrir o **Terminal**, aumentar a fonte (`Cmd +` três vezes) e colar o bloco "Preparação" da seção 3. Ele entra na pasta, confere o `python3` e o `clang` e cria os programas curtos da demonstração em `/tmp/quipo_demo`. Assim nada precisa ser digitado ao vivo.
+2. Rodar `python3 testar.py` e conferir a última linha: `Total: 114 exemplos, 0 falha(s).`
+3. Abrir no editor (VS Code ou outro), uma aba para cada arquivo, nesta ordem (todos em `projeto_final/compilador`): `README.md`, `gramatica/QuipoLexer.g4`, `gramatica/QuipoParser.g4`, `docs/regras.md`, `docs/traducao.md`, `docs/mapa_do_codigo.md`, `quipo.py`, `fase1_lexica.py`, `fase2_sintatica.py`, `fase3_semantica.py`, `fase4_gerador_llvm.py`, `ambiente_execucao.c`, `tipos.py`.
+4. Deixar aberto, para o plano B, o arquivo `apresentacao/demo_saidas.txt` (saída real de todos os comandos).
+5. Cuidado com o zsh do macOS: no terminal interativo, `#` **não** é comentário. Os comandos da seção 3 não têm comentários na mesma linha; não acrescente.
+6. No editor, `Cmd+P` abre arquivo pelo nome e `Cmd+Shift+O` leva à função. No terminal, `grep -n "def conforme" *.py` mostra arquivo e linha de qualquer função. `docs/mapa_do_codigo.md` diz onde cada construção é tratada.
+7. O HD externo ("HD duda") já desmontou sozinho uma vez. Conferir com `ls "/Volumes/HD duda"` e ter uma cópia da pasta no disco interno (seção 5).
 
 ---
 
@@ -43,178 +28,88 @@ Apple clang 21. Todos os comandos da seção 3 foram executados e as saídas mos
 |---|---|---|---|
 | 0:00–1:00 | Maria Eduarda | abertura | o que é a Quipo e o caminho das fases (README) |
 | 1:00–4:00 | Maria Eduarda | **a)** regras léxicas, sintáticas e semânticas | `QuipoLexer.g4`, `QuipoParser.g4`, `docs/regras.md`, `fase3_semantica.py` |
-| 4:00–6:30 | Pedro | **b)** tradução da árvore para LLVM IR | `docs/traducao.md`, `fase4_gerador_llvm.py`, IR ao vivo |
-| 6:30–8:30 | Pedro | **c)** linha de comando e README | `quipo.py`, erros na saída padrão, `README.md` |
-| 8:30–10:30 | Maria Eduarda | **d)** exemplos iniciantes | executa um correto, mostra erro léxico |
-| 10:30–12:00 | Pedro | **e)** exemplos intermediários | executa um correto, mostra erro sintático |
-| 12:00–14:00 | Maria Eduarda | **f)** exemplos avançados | receitas com fileira e ficha por referência, erro semântico, erro de execução |
-| 14:00–15:00 | Pedro | fechamento | `python3 testar.py`: 76 exemplos, 0 falhas |
+| 4:00–6:30 | Pedro | **b)** tradução da árvore para LLVM IR | `docs/traducao.md`, `fase4_gerador_llvm.py`, IR ao vivo (D4, D5) |
+| 6:30–8:30 | Pedro | **c)** linha de comando e README | `quipo.py`, erros na saída padrão (D6), `README.md` |
+| 8:30–10:30 | Maria Eduarda | **d)** exemplos iniciantes | D1 (correto) e D7 (erro léxico) |
+| 10:30–12:00 | Pedro | **e)** exemplos intermediários | D2 (correto) e D8 (erro sintático) |
+| 12:00–14:00 | Maria Eduarda | **f)** exemplos avançados | D3 (correto), D9/D10 (semânticos), D11 (execução) |
+| 14:00–15:00 | Pedro | fechamento | D12: `python3 testar.py`, 114 exemplos, 0 falhas |
 
-Se o professor interromper com perguntas, cortar primeiro o D5 (curto-circuito) e o segundo
-programa do D11; o resto cobre os itens que valem nota.
+Se o professor interromper com perguntas, cortar primeiro o D5 (curto-circuito) e o D10; o resto cobre os itens que valem nota.
 
 ---
 
 ## 2. Roteiro detalhado
 
+O texto entre aspas é a **fala sugerida**: não precisa decorar, mas vale ler em voz alta uma vez com cronômetro.
+
 ### 2.1 Abertura (Maria Eduarda, 1 min)
 
-**Abrir:** `README.md`, o diagrama do topo.
+**Mostrar:** `README.md`, o diagrama do começo.
 
-**Falar:** "A Quipo é uma linguagem em português para processamento de dados: lê números e
-textos, guarda em fileiras (vetores) e fichas (registros), acumula, compara e imprime. Tem a parte
-numérica do Fortran (fileira com faixa de índices escolhida, reduções prontas como `soma_de` e
-`media_de`, controle de casas decimais) e a segurança do Ada (tipos com faixa de valores e
-`exige` nas receitas). O compilador foi escrito em Python, com o ANTLR 4 para o léxico e o
-sintático, e gera LLVM IR, que o clang transforma em executável."
-
-**Mostrar:** a linha
-`programa.qpo ─▶ léxico (ANTLR) ─▶ sintático (ANTLR) ─▶ semântico ─▶ LLVM IR ─▶ clang ─▶ executável`
-e dizer que cada seta é um arquivo `faseN_*.py`.
-
-**Abrir:** `quipo.py`, função `compilar` (linha 34): "a função que liga tudo tem uma linha por fase".
-
-```python
-tokens = fase1_lexica.analisar(texto)
-arvore = fase2_sintatica.analisar(tokens)
-erros = AnalisadorSemantico().analisar(arvore)
-...
-return GeradorLLVM().gerar(arvore)
-```
+> "Na especificação apresentamos a Quipo, uma linguagem para processamento de dados que junta a segurança do Ada com a parte numérica do Fortran. Hoje mostramos o compilador. Ele lê o programa da entrada padrão e passa por quatro fases: léxica e sintática, com analisadores gerados pelo ANTLR; semântica; e geração de LLVM IR. Se houver erro, escreve o erro com a linha; se não houver, imprime a IR e o clang gera o executável."
 
 ### 2.2 Item a) Regras léxicas, sintáticas e semânticas (Maria Eduarda, 3 min)
 
-**Abrir:** `gramatica/QuipoLexer.g4`.
+**Léxico.** Mostrar `gramatica/QuipoLexer.g4`: as palavras reservadas, os fragmentos de letra no fim e os tokens `ERRO_*`.
 
-**Mostrar e falar:**
-- Linhas 6–35: palavras reservadas, **antes** de `ID`. "O ANTLR escolhe o lexema mais longo e, no
-  empate, a regra escrita primeiro. Por isso `conte` é palavra reservada e `contador` é nome."
-  As formas com e sem acento são o mesmo token (`ATE : 'até' | 'ate'`).
-- Linha 39: token `HABITO` (`== != && || ; % ...`). "Reconhecemos os símbolos de outras
-  linguagens só para dar erro léxico com a correção."
-- Linhas 66–76: literais, `TEXTO_ABERTO` (texto sem fechar), `ID` com letras acentuadas
-  (`\p{L}`), comentário `#` descartado com `-> skip`, `NL` (a quebra de linha separa sentenças) e
-  `ERRO : .` (qualquer outro caractere vira erro léxico).
+> "As palavras reservadas não distinguem acento nem maiúscula: cada letra é um fragmento que aceita as variantes, então `até`, `ATE` e `ate` são o mesmo token. A exceção é o `é`, que sem acento se escreve `eh`, porque `e` é um nome livre. No fim do arquivo há tokens que existem só para dar erro com sugestão: `==`, `&&`, `{`, `;`, `%` e notação científica."
 
-**Abrir:** `gramatica/QuipoParser.g4`.
+**Sintático.** Mostrar `gramatica/QuipoParser.g4`, a parte das expressões.
 
-**Mostrar e falar:**
-- Linha 5: `programa : NL* ( item ( NL+ item )* )? NL* EOF`. Não existe função principal: as
-  sentenças do arquivo são executadas de cima para baixo.
-- Linhas 22–36: as oito sentenças (`declaracao`, `atribuicao`, `chamada`, `condicional`,
-  `durante`, `conte`, `interrupcao`, `retorno`). Blocos sempre entre `<<` e `>>`.
-- Linhas 43–54: **a escada de precedência**, da mais fraca (`ou`) para a mais forte (`primaria`),
-  como expressão/termo/fator do livro. `igualdade` e `relacional` usam `?` (não associativos:
-  `a < b < c` é erro); `potencia : posfixa ( POT unaria )?` associa à direita.
+> "A gramática é a do Apêndice A. A precedência está na cadeia de regras: `ou` chama `e`, que chama `nao`, e assim até `primaria`; cada nível da tabela do item II é uma regra. As comparações têm `?` e não `*`, e por isso `a < b < c` é erro de sintaxe. A quebra de linha é um token, porque encerra a sentença. A análise para no primeiro erro sintático, e o `fase2_sintatica.py` troca a mensagem do ANTLR por uma dica de como escrever na Quipo."
 
-**Abrir:** `docs/regras.md`, seção 3. "As regras semânticas são 27, de S1 a S27: escopo, tipos,
-atribuição, expressões, controle, receitas e chamadas."
+**Semântico.** Mostrar `docs/regras.md`, seção 3, e depois `fase3_semantica.py` (`declaracao`, `compativel`, `conforme`, `argumento_receita`).
 
-**Mostrar** que cada regra está no código (no terminal):
+> "A análise semântica percorre a árvore uma vez e anota cada nó com o tipo e, quando dá, com o valor calculado. As regras se dividem em escopo, tipos, expressões estáticas (do Ada: estouro ou valor fora da faixa numa conta com constantes já é erro de compilação), atribuição, controle (o `conforme` precisa cobrir todos os valores) e receitas (`muda`, contratos, fatias). Ela não para no primeiro erro: junta todos e mostra em ordem de linha. Uma expressão que já deu erro recebe um tipo especial, que evita erros em cascata."
 
-```
-grep -n "Regra S" fase3_semantica.py | head -8
-```
+### 2.3 Item b) Tradução para LLVM IR (Pedro, 2 min 30 s)
 
-e abrir `fase3_semantica.py`, método `s_Conte` (linha 465), com a docstring `Regra S20`.
+**Mostrar:** `docs/traducao.md`, seções 1 e 2. Depois rodar D4 e, se houver tempo, D5.
 
-**Frase-chave:** "A análise semântica faz duas passadas: na primeira registra tipos, fichas,
-constantes e as assinaturas das receitas; na segunda verifica as sentenças e os corpos. Por isso
-uma receita pode ser chamada antes de ser declarada." (`AnalisadorSemantico.analisar`, linha 47.)
+> "Cada tipo da Quipo tem uma representação: inteiro é `i32`, real é `double`, ficha é um struct, fileira é um array. Uma receita que recebe fileira de qualquer faixa recebe um descritor com o ponteiro do primeiro elemento e os índices; uma fatia é o mesmo descritor com o ponteiro deslocado, sem cópia. Toda conta de inteiros usa a versão com detecção de estouro do LLVM: se estourar, o programa para com a linha, em vez de dar um número errado. O `.e.` e o `.ou.` viram desvios com `phi`: é o curto-circuito. E cada receita recebe a linha da chamada como parâmetro escondido; é por isso que a mensagem do `exige` aponta a linha de quem chamou."
 
-### 2.3 Item b) Tradução da árvore para LLVM IR (Pedro, 2 min 30 s)
-
-**Abrir:** `docs/traducao.md`, seções 1 e 2. "Para cada construção da linguagem, a tabela diz que
-IR é gerado, como nas seções 6.4, 6.6 e 6.9 do Aho." Apontar três linhas da tabela:
-`inteiro → i32`, `fileira A até B de T → [N x T]` com deslocamento `i − A`, e
-`variável local → alloca` (registro de ativação).
-
-**Abrir:** `fase4_gerador_llvm.py`, método `s_Conte` (linha 339). "Os limites são calculados uma
-vez; `conte.cond` faz o primeiro teste; `conte.prox` soma o passo em 64 bits para o laço nunca dar
-a volta no maior inteiro."
-
-**Executar** (terminal, comando **D4** da seção 3) e mostrar a IR do `media.qpo`:
-- `@g.soma.1 = global double` → variável global na área estática;
-- `%v.i.2 = alloca i32` → variável do `conte` na pilha;
-- os rótulos `conte.cond.4`, `conte.corpo.5`, `conte.prox.6`, `conte.fim.7`;
-- `fadd double` (soma real) e `fdiv double %t21, 0x4024000000000000` (o 10 virou real na compilação).
-
-Depois, `echo 1 2 3 4 5 6 7 8 9 10 | $D/media` imprime `Média: 5.50`.
-
-**Se der tempo**, comando **D5**: curto-circuito de `.e.` (desvio para `logico.fim` sem avaliar o
-lado direito), método `_logica` (linha 577).
+Na IR do D4, apontar: `qp_confere_inteiro(..., i32 1, i32 12, "Mes", i32 2)`, os blocos `e.dir`/`e.fim` com o `phi`, o `linha_chamada` e o `llvm.smul.with.overflow`.
 
 ### 2.4 Item c) Linha de comando e README (Pedro, 2 min)
 
-**Abrir:** `quipo.py`.
-- `ler_fonte` (linha 44): "I. O fonte vem da **entrada padrão**: `sys.stdin.buffer.read()`."
-- `main` (linha 93): "II. Os erros saem com `print`, na **saída padrão**, no formato
-  `Erro léxico|sintático|semântico na linha N: ...`, e o código de saída é 1."
-- `gerar_executavel` (linha 79): "III. Sem erro, gravamos `nome.ll`, o próprio compilador chama
-  `clang -O0 nome.ll -o nome -lm` e depois imprime a IR (`sys.stdout.write(ir)`, linha 117)."
+Rodar D6. Mostrar `quipo.py` (`main`) e o `README.md` (seções 1 a 3).
 
-**Executar** comando **D6** (prova de que o erro vai para a saída padrão): com `2> /dev/null` a
-mensagem continua aparecendo; com `> /dev/null` ela some.
-
-**Mostrar** no `fase1_lexica.py` linha 36 (`lexer.removeErrorListeners()`) e no
-`fase2_sintatica.py` linhas 39–40 (`removeErrorListeners` + `addErrorListener(_Ouvinte())`):
-"o ANTLR escreveria em stderr e não separaria léxico de sintático; trocamos os ouvintes."
-
-**Abrir:** `README.md`: seção 1 (pré-requisitos: Python 3.8+, clang via `xcode-select --install`,
-Java só para regerar o parser; nada de `pip`, o runtime do ANTLR 4.13.2 está em `antlr4/`),
-seção 2 (como compilar e executar) e seção 3 (exemplos de sucesso e de erro léxico, sintático e
-semântico). "IV. O README atende o subitem IV."
+> "Os quatro pontos do item c: o compilador lê o fonte da entrada padrão; se houver erro, escreve o tipo e a linha na saída padrão, não gera nada e termina com código 1; sem erro, imprime a IR e gera o executável; e o README explica a instalação e traz exemplos de erro e de sucesso. Não é preciso instalar nada com pip: o ANTLR e a parte do llvmlite que monta a IR vão junto com o projeto. Só o clang é necessário."
 
 ### 2.5 Item d) Exemplos iniciantes (Maria Eduarda, 2 min)
 
-**Falar:** "Cada nível tem a pasta `ok/` (programa, entrada `.in` e saída `.esperado`) e a pasta
-`erro/`. No iniciante são 7 corretos e 18 com erro: 4 léxicos, 4 sintáticos e 10 semânticos.
-Os sete corretos cobrem todos os tipos (inteiro, real, texto, lógico, fileira, ficha, tipo com
-faixa) e todos os operadores: `02_operadores_aritmeticos` tem `+ - * / quociente resto ^` e o `-`
-unário, `03_relacionais_e_logicos` tem `< <= > >= = ~=` e `.e. .ou. .nao.`, e
-`06_entrada_e_utilidades` tem a leitura da entrada."
+Rodar D1 e D7.
 
-**Executar** comando **D1** (fileiras e reduções, com entrada e saída) e **D7** (erro léxico `==`).
+> "O nível iniciante tem declaração, operação, entrada e saída com todos os tipos e operadores. Aqui uma fileira, uma ficha e um tipo com faixa, lidos da entrada, com os operadores aritméticos, relacionais e lógicos. Os erros iniciantes são de símbolo de outra linguagem, de tipo e de faixa, cada um com a sugestão de como escrever."
 
 ### 2.6 Item e) Exemplos intermediários (Pedro, 1 min 30 s)
 
-**Falar:** "Atribuição, condicional e repetição: 7 corretos, 14 com erro (2 léxicos, 5 sintáticos,
-7 semânticos)."
+Rodar D2 e D8.
 
-**Executar** comando **D2** (`02_situacao_alunos`: `quando` encadeado e aninhado dentro de `conte`)
-e **D8** (erro sintático: bloco sem `>>`, a mensagem diz em que linha o `<<` foi aberto).
+> "O intermediário tem atribuição, condicional e repetição: lê números até a entrada acabar, classifica com `quando` e `contrario quando`, percorre de trás para frente com `pulando -1`, usa o `conforme` com e sem `contrario` e encerra um laço com `basta quando`."
 
 ### 2.7 Item f) Exemplos avançados (Maria Eduarda, 2 min)
 
-**Falar:** "Receitas com tipos básicos (por valor) e derivados (fileira e ficha por referência),
-escopo local e global, recursão e `exige`: 9 corretos e 21 com erro (1 léxico, 5 sintáticos,
-15 semânticos)."
+Rodar D3, D9 (ou D10) e D11.
 
-**Executar** comando **D3** (`03_fileira_e_ficha_por_referencia`: a receita `dobra_todos` altera
-a fileira do chamador; `resume` devolve três resultados preenchendo a ficha `Resumo`).
-Mostrar no `$D/resumo.ll`: `define void @r.le_valores.1(ptr %a.0.v)`: o parâmetro é um ponteiro.
-
-**Executar** **D9** (erro semântico: argumento texto num parâmetro inteiro), **D10** (vários erros
-semânticos de uma vez, cada um com a sua linha) e **D11** (erro de execução: `exige` não atendida,
-com a linha da chamada).
+> "O avançado tem receitas com tipos básicos e derivados, escopo local e global: uma fileira de fichas ordenada por uma receita com `muda`, uma receita que devolve tipo com faixa, recursão com `exige` e `garante`, uma global alterada por receita e uma fatia passada como argumento. Os erros semânticos de receita são número e tipo de argumento, parâmetro só de leitura, receita sem `devolva`. E os erros de execução param o programa com a linha, como no Ada."
 
 ### 2.8 Fechamento (Pedro, 1 min)
 
-**Executar** comando **D12**: `python3 testar.py`. Leva cerca de 15 s. Enquanto roda: "o script
-compila cada exemplo pela entrada padrão; nos corretos executa com o `.in` e compara com o
-`.esperado`; nos de erro exige código 1 e as mesmas mensagens." Última linha:
-`Total: 76 exemplos, 0 falha(s).`
+Rodar D12.
 
-**Frase final:** "O mapa `docs/mapa_do_codigo.md` diz, para cada construção, o token, a regra da
-gramática, o método que verifica e o método que traduz."
+> "São 114 exemplos com a saída conferida: os de vocês três níveis, os 23 programas da especificação e programas de teste como ordenação, busca binária e matriz. Também testamos o compilador com milhares de programas alterados ao acaso: ele sempre responde com um erro com a linha ou com um programa correto. Obrigado."
 
 ---
 
 ## 3. Comandos de demonstração (copiar e colar no Terminal do macOS)
 
-Todos foram testados no zsh deste Mac. Colar um bloco de cada vez.
+Colar um bloco de cada vez.
 
 ### Preparação (antes da apresentação)
+
+Trocar o caminho do `cd` pelo lugar onde está o repositório.
 
 ```
 cd "/Volumes/HD duda/analisador/projeto_final/compilador"
@@ -223,29 +118,21 @@ clang --version | head -1
 D=/tmp/quipo_demo && mkdir -p $D
 ```
 
-Programas curtos usados nas demonstrações (colar o bloco inteiro de uma vez):
+Programas curtos das demonstrações (colar o bloco inteiro):
 
 ```
-cat > $D/media.qpo <<'FIM'
-soma é real vale 0
-conte i em 1 até 10 <<
-    soma recebe soma + pegue_real[]
+cat > $D/mini.qpo <<'FIM'
+tipo Mes é inteiro 1 até 12
+m é Mes vale pegue_inteiro[]
+receita dobro usa n é inteiro dá inteiro exige n >= 0 <<
+    devolva n * 2
 >>
-mostre["Média: ", soma / 10]
-FIM
-cat > $D/curto.qpo <<'FIM'
-x é inteiro vale 5
-quando x > 0 .e. x < 10 << mostre["entre 1 e 9"] >>
+quando m > 6 .e. dobro[m] < 20 << mostre["segundo semestre"] >>
 FIM
 cat > $D/varios.qpo <<'FIM'
 v é fileira 1 até 3 de real
 v@4 recebe 1.0
 quando 3 << mostre[1] >>
-FIM
-cat > $D/cascata.qpo <<'FIM'
-a é inteiro vale "x" + 1
-b é inteiro vale a * 2
-mostre[(a + 1) * b]
 FIM
 cat > $D/quadrados.qpo <<'FIM'
 v é fileira 1 até 10 de inteiro
@@ -261,170 +148,91 @@ FIM
 ls $D
 ```
 
-Se o terminal for fechado, basta repetir o `cd ...` e o `D=/tmp/quipo_demo` (os arquivos continuam lá).
+Se o terminal for fechado, basta repetir o `cd ...` e o `D=/tmp/quipo_demo`.
 
-### D1. Iniciante, correto: fileiras e reduções (item d)
-
-```
-cat exemplos/iniciante/ok/04_fileiras_e_reducoes.qpo
-./quipo -o $D/vendas < exemplos/iniciante/ok/04_fileiras_e_reducoes.qpo > /dev/null; echo "código: $?"
-$D/vendas < exemplos/iniciante/ok/04_fileiras_e_reducoes.in
-```
-
-Saída esperada (início e fim):
-```
-código: 0
-Total vendido: 73
-Produto das vendas: 4665600
-Maior: 20  Menor: 3
-Média: 10.43 (10.4)
-Posições: 7, de 1 até 7
-...
-seg||qua
-mentira verdade
-```
-
-### D2. Intermediário, correto: condicional e repetição (item e)
+### D1. Iniciante, correto: todos os tipos e operadores (item d)
 
 ```
-cat exemplos/intermediario/ok/02_situacao_alunos.qpo
-./quipo -o $D/alunos < exemplos/intermediario/ok/02_situacao_alunos.qpo > /dev/null; echo "código: $?"
-$D/alunos < exemplos/intermediario/ok/02_situacao_alunos.in
+cat exemplos/iniciante/ok/08_todos_os_tipos_e_operadores.qpo
+./quipo -o $D/tipos < exemplos/iniciante/ok/08_todos_os_tipos_e_operadores.qpo > /dev/null; echo "código: $?"
+$D/tipos < exemplos/iniciante/ok/08_todos_os_tipos_e_operadores.in
 ```
 
-```
-1. Ana (9.8, 90%): aprovado com louvor
-2. Bruno (7.0, 80%): aprovado
-3. Carla (5.5, 100%): recuperação
-4. Davi (8.0, 60%): reprovado por falta
-5. Eva (3.0, 95%): reprovado
-Aprovados: 2 de 5
-```
-
-### D3. Avançado, correto: fileira e ficha por referência (item f)
+### D2. Intermediário, correto: leitura até acabar, conforme e basta (item e)
 
 ```
-cat exemplos/avancado/ok/03_fileira_e_ficha_por_referencia.qpo
-./quipo -o $D/resumo < exemplos/avancado/ok/03_fileira_e_ficha_por_referencia.qpo > /dev/null; echo "código: $?"
-$D/resumo < exemplos/avancado/ok/03_fileira_e_ficha_por_referencia.in
-grep -n "type {\|^define" $D/resumo.ll
+cat exemplos/intermediario/ok/08_leitura_conforme_e_basta.qpo
+./quipo -o $D/inter < exemplos/intermediario/ok/08_leitura_conforme_e_basta.qpo > /dev/null; echo "código: $?"
+$D/inter < exemplos/intermediario/ok/08_leitura_conforme_e_basta.in
 ```
 
-```
-4, -2, 9, 0, 7
-menor -2, maior 9, soma 18
-8, -4, 18, 0, 14
-soma depois de dobrar: 36 (confere: 36)
-3:%ficha.Resumo.0 = type { i32, i32, i32 }
-8:define i32 @main() {
-47:define void @r.le_valores.1(ptr %a.0.v) {
-...
-```
-
-### D4. Mostrar a IR impressa pelo compilador (itens b e c.III)
+### D3. Avançado, correto: turma, muda, contratos e fatia (item f)
 
 ```
-./quipo -o $D/media < $D/media.qpo | head -45
-echo 1 2 3 4 5 6 7 8 9 10 | $D/media
-ls $D/media*
+cat exemplos/avancado/ok/10_turma_muda_contratos_e_fatia.qpo
+./quipo -o $D/turma < exemplos/avancado/ok/10_turma_muda_contratos_e_fatia.qpo > /dev/null; echo "código: $?"
+$D/turma < exemplos/avancado/ok/10_turma_muda_contratos_e_fatia.in
 ```
 
-A IR completa aparece com `./quipo -o $D/media < $D/media.qpo` (sem o `head`); ela também fica
-gravada em `$D/media.ll`. Saída do executável: `Média: 5.50`.
+### D4. A IR impressa pelo compilador (itens b e c.III)
+
+```
+./quipo -o $D/mini < $D/mini.qpo | less
+echo 7 | $D/mini
+echo 13 | $D/mini
+```
+
+(`q` sai do `less`.) Com 7, mostra "segundo semestre"; com 13, para com "valor 13 fora da faixa 1 até 12 do tipo 'Mes'".
 
 ### D5. Curto-circuito do `.e.` (item b, opcional)
 
 ```
-./quipo -o $D/curto < $D/curto.qpo | sed -n '/define i32 @main/,/^}/p'
+grep -n "e.dir\|e.fim\|phi" $D/mini.ll
 ```
 
-Mostrar: `br i1 %t6, label %logico.prox.7, label %logico.fim.4`. Se `x > 0` for falso, salta
-para o fim sem calcular `x < 10`.
-
-### D6. Erros vão para a saída padrão (item c.II)
+### D6. Erros vão para a saída padrão, com código 1 (item c.II)
 
 ```
-./quipo < exemplos/iniciante/erro/05_sintatico_atribuicao_com_igual.qpo 2> /dev/null; echo "código: $?"
-./quipo < exemplos/iniciante/erro/05_sintatico_atribuicao_com_igual.qpo > /dev/null; echo "código: $?"
+./quipo < exemplos/iniciante/erro/01_lexico_operador_porcento.qpo > $D/saida.txt; echo "código: $?"
+cat $D/saida.txt
 ```
-
-```
-Erro sintático na linha 4: para atribuir use 'recebe' (o '=' só compara)
-código: 1
-código: 1
-```
-(no segundo comando a mensagem some, porque ela foi para a saída padrão, que foi descartada)
 
 ### D7. Erro léxico (item d)
 
 ```
-cat -n exemplos/iniciante/erro/04_lexico_igual_duplo.qpo
-./quipo < exemplos/iniciante/erro/04_lexico_igual_duplo.qpo; echo "código: $?"
-```
-
-```
-Erro léxico na linha 3: '==' não existe na Quipo: use '=' para comparar
-código: 1
+cat exemplos/intermediario/erro/01_lexico_e_comercial.qpo
+./quipo < exemplos/intermediario/erro/01_lexico_e_comercial.qpo
 ```
 
 ### D8. Erro sintático (item e)
 
 ```
-cat -n exemplos/intermediario/erro/03_sintatico_bloco_sem_fechar.qpo
-./quipo < exemplos/intermediario/erro/03_sintatico_bloco_sem_fechar.qpo; echo "código: $?"
-```
-
-```
-Erro sintático na linha 5: fim do programa inesperado: o bloco aberto com '<<' na linha 3 não foi fechado com '>>'
-código: 1
+cat exemplos/intermediario/erro/04_sintatico_contrario_sem_quando.qpo
+./quipo < exemplos/intermediario/erro/04_sintatico_contrario_sem_quando.qpo
+./quipo < exemplos/intermediario/erro/16_sintatico_if_de_outra_linguagem.qpo
 ```
 
 ### D9. Erro semântico (item f)
 
 ```
-cat -n exemplos/avancado/erro/07_semantico_tipo_de_argumento.qpo
-./quipo < exemplos/avancado/erro/07_semantico_tipo_de_argumento.qpo; echo "código: $?"
+cat exemplos/avancado/erro/22_semantico_varios_erros.qpo
+./quipo < exemplos/avancado/erro/22_semantico_varios_erros.qpo
 ```
 
-```
-Erro semântico na linha 10: o parâmetro 'n' de 'repete' é inteiro, mas o valor é texto
-código: 1
-```
-
-### D10. Vários erros semânticos de uma vez e nenhuma cascata
+### D10. Vários erros semânticos de uma vez
 
 ```
-./quipo < $D/varios.qpo; echo "código: $?"
-./quipo < $D/cascata.qpo; echo "código: $?"
+./quipo < $D/varios.qpo
+./quipo < exemplos/intermediario/erro/15_semantico_varios_erros.qpo
 ```
-
-```
-Erro semântico na linha 2: índice 4 fora da faixa 1 até 3 da fileira 'v'
-Erro semântico na linha 3: a condição de 'quando' precisa ser lógica, mas é inteiro
-código: 1
-Erro semântico na linha 1: '+' exige números, mas recebeu texto e inteiro
-código: 1
-```
-No `cascata.qpo`, as linhas 2 e 3 usam `a`, mas só há um erro: a subexpressão errada recebe o tipo
-interno `erro` e a variável `a` continua declarada como inteiro.
 
 ### D11. Erros de execução
 
 ```
-./quipo -o $D/raiz < exemplos/avancado/ok/08_erro_execucao_exigencia.qpo > /dev/null
-$D/raiz < exemplos/avancado/ok/08_erro_execucao_exigencia.in; echo "código: $?"
-./quipo -o $D/faixa < exemplos/avancado/ok/09_erro_execucao_faixa.qpo > /dev/null
-$D/faixa; echo "código: $?"
-```
-
-```
-4
-10
-Erro de execução na linha 13: exigência de 'raiz_inteira' não atendida
-código: 1
-a = 70
-Erro de execução na linha 5: valor 120 fora da faixa 0 até 100 do tipo 'Percentual'
-código: 1
+./quipo -o $D/fat < exemplos/avancado/ok/08_erro_execucao_exigencia.qpo > /dev/null
+$D/fat < exemplos/avancado/ok/08_erro_execucao_exigencia.in; echo "código: $?"
+./quipo -o $D/ind < exemplos/intermediario/ok/09_erro_execucao_indice.qpo > /dev/null
+$D/ind; echo "código: $?"
 ```
 
 ### D12. Todos os testes
@@ -433,406 +241,126 @@ código: 1
 python3 testar.py
 ```
 
-Última linha: `Total: 76 exemplos, 0 falha(s).` (se alguém acrescentar exemplos o total muda; o
-que importa é `0 falha(s)`). Para um nível só: `python3 testar.py avancado`.
+Última linha: `Total: 114 exemplos, 0 falha(s).`
 
-### D13. Se o professor pedir um programa na hora
-
-Exemplo pronto: fileira de 10 elementos com os quadrados de 1 a 10.
+### D13. Programa pronto para "faça um programa que..."
 
 ```
-cat $D/quadrados.qpo
 ./quipo -o $D/quadrados < $D/quadrados.qpo > /dev/null; echo "código: $?"
 $D/quadrados
 ```
 
-```
-código: 0
-1 4 9 16 25 36 49 64 81 100
-Soma: 385  Média: 38.50
-```
+---
 
-Para escrever outro programa ao vivo: `cat > $D/novo.qpo <<'FIM'`, colar o programa, uma linha só
-com `FIM`, e então `./quipo -o $D/novo < $D/novo.qpo > /dev/null && $D/novo`.
+## 4. Se o professor passar um programa na hora
+
+É provável. O compilador foi preparado para isso:
+
+- **Nunca quebra com rastro do Python.** Foi testado com 7.500 programas alterados ao acaso (tokens apagados, trocados ou duplicados): todos deram erro com a linha ou um programa que o LLVM aceita. Se algo inesperado acontecer, ele escreve `Erro interno do compilador: ...` e sai com código 2.
+- **Programas típicos de aula** (ordenação, busca binária, matriz numa fileira, recursão com fatias, fichas com `muda`, formatação de reais) estão em `exemplos/` com a saída conferida.
+- **Casos extremos conferidos:** 300 parênteses aninhados, 150 blocos encaixados, programa vazio, arquivo com fim de linha do Windows, palavras em maiúsculas, fileira local de 2 milhões de posições (vai para o heap) e recursão sem fim (para com "pilha esgotada", sem falha de segmentação).
+
+### Como fazer na hora
+
+1. Escrever num arquivo, sem digitar no terminal linha por linha:
+   ```
+   cat > $D/prof.qpo <<'FIM'
+   ```
+   colar ou digitar o programa e terminar com uma linha só com `FIM`.
+2. Compilar e rodar:
+   ```
+   ./quipo -o $D/prof < $D/prof.qpo > /dev/null && $D/prof
+   ```
+   Se o programa lê dados, digitar a entrada e terminar com `Ctrl+D`, ou: `echo "1 2 3" | $D/prof`.
+3. Para mostrar a IR: `less $D/prof.ll`.
+
+### O que o professor pode tentar, e o que acontece
+
+| Ele escreve | O compilador responde |
+|---|---|
+| sintaxe de C/Python (`x = 5`, `if`, `print(x)`, `v[1]`, `{ }`, `;`, `&&`, `%`) | erro léxico ou sintático com a forma certa da Quipo |
+| variável não declarada, nome repetido, real em inteiro, texto + número | erro semântico com a linha (todos de uma vez) |
+| receita chamada antes de declarada, argumento errado, parâmetro alterado sem `muda` | erro semântico, com a sugestão |
+| `conforme` sem cobrir tudo, `conte` de 10 até 1 sem `pulando -1` | erro semântico (regras do Ada) |
+| `50000 * 50000`, `1 / 0`, `v@11` numa fileira de 1 até 10, com números fixos | erro de **compilação** (expressão estática) |
+| o mesmo com valores lidos da entrada | erro de **execução** com a linha |
+| recursão sem caso base | `Erro de execução: pilha esgotada` |
+| laço que nunca termina (`durante verdade` sem `basta`) | o programa roda para sempre, como em qualquer linguagem: `Ctrl+C` |
+
+Se um erro de compilação aparecer num programa que vocês achavam certo, **leiam a mensagem em voz alta**: ela diz a regra da especificação que o programa quebrou (por exemplo, a variável do `conte` não recebe atribuição; parâmetro sem `muda` é só leitura). Isso mostra o compilador funcionando.
 
 ---
 
-## 4. Perguntas prováveis do professor
+## 5. Perguntas prováveis do professor
 
-Os números de linha foram conferidos com `grep -n` em 01/12. Se o código mudar, procure pelo nome:
-`grep -n "def nome" *.py`. Os caminhos são relativos a `projeto_final/compilador/`.
+### Ferramentas e estrutura
 
-### 4.1 Visão geral
+**"Por que Python e ANTLR?"** O ANTLR gera o léxico e o sintático a partir da gramática, que é a mesma da especificação. O Python deixa a análise semântica curta e legível.
 
-**1. Onde começa o compilador e onde as fases são chamadas?**
-Em `quipo.py:main` (linha 103), que lê o fonte e chama `compilar_com_pilha_grande` → `compilar`
-(linha 34). `compilar` chama, em ordem, `fase1_lexica.analisar`, `fase2_sintatica.analisar`,
-`AnalisadorSemantico().analisar` e `GeradorLLVM().gerar`.
+**"Como a IR vira executável?"** `clang -O0 programa.ll ambiente_execucao.c -lm -o programa`. Sem clang, o LLVM do llvmlite (`pip install llvmlite`) gera o objeto e o `cc` liga.
 
-**2. Por que a compilação roda numa thread?**
-A análise e a geração são recursivas sobre a árvore; um programa muito aninhado estoura a pilha
-padrão do Python. `quipo.py:compilar_com_pilha_grande` (linha 58) aumenta o limite de recursão e
-cria uma thread com 512 MB de pilha.
+**"A IR é montada como texto?"** Com o `IRBuilder` do llvmlite (a parte `ir`, que é Python puro e vai em `vendor/`). Ele cuida de nomes, tipos e blocos; o texto impresso é o do módulo.
 
-**3. Que árvore vocês usam? É uma AST?**
-É a árvore sintática do ANTLR (cada nó é um `XxxContext`, criado em `gerado/QuipoParser.py`). Não
-construímos uma AST separada: a fase 3 **anota** os nós (`.tipo`, `.const`, `.simbolo`) e a fase 4
-lê as anotações. Os níveis da escada de precedência sem operador são só repassados
-(`fase3_semantica.py:_repassa`, linha 708; na fase 4, `valor`, linha 562), então na prática ela
-funciona como uma AST decorada.
+**"Por que uma biblioteca em C?"** Para o que seria longo em IR: ler e validar uma palavra da entrada, formatar números e escrever as mensagens de erro de execução. Contas, controle de fluxo, verificações de faixa e de estouro e chamadas estão todos na IR.
 
-**4. Vocês usam o Visitor do ANTLR?**
-O ANTLR gera `gerado/QuipoParserVisitor.py` (opção `-visitor` em `gerar_parser.sh`), mas o
-despacho é feito pelo nome da regra, que é a mesma ideia: `sentenca` chama `s_<Regra>` e `expr`
-chama `x_<Regra>` com `getattr` (`fase3_semantica.py:sentenca` linha 401 e `expr` linha 701;
-`fase4_gerador_llvm.py:sentenca` linha 275 e `valor` linha 562). Assim, a regra `durante` é
-verificada em `AnalisadorSemantico.s_Durante` e traduzida em `GeradorLLVM.s_Durante`.
+### Front-end
 
-**5. Onde está documentado "onde fica cada coisa"?**
-`docs/mapa_do_codigo.md`: para cada construção, o token, a regra da gramática, o método de
-verificação e o método de tradução.
+**"Como funcionam os erros com sugestão?"** Os símbolos de outras linguagens são tokens de erro no léxico. No sintático, o tratador olha o token que falhou e os vizinhos: `=` depois de um nome vira "use recebe", `if` vira "use quando", `(` depois de um nome vira "chamadas usam colchetes".
 
-### 4.2 Análise léxica
+**"Por que o sintático para no primeiro erro e o semântico mostra todos?"** Depois de um erro de sintaxe a árvore fica incompleta, e o que viesse depois seria ruído. O semântico trabalha sobre uma árvore completa e marca com um tipo de erro o que já falhou, para não acusar o mesmo problema duas vezes.
 
-**6. Onde o token é reconhecido?**
-As regras estão em `gramatica/QuipoLexer.g4`; o ANTLR gera `gerado/QuipoLexer.py` (classe
-`QuipoLexer`). Em `fase1_lexica.py:analisar` (linha 33) criamos o lexer, removemos os ouvintes de
-erro padrão e chamamos `fluxo.fill()`, que produz todos os tokens. Depois percorremos os tokens
-procurando `ERRO`, `HABITO`, `TEXTO_ABERTO` e inteiro maior que 2147483647.
+**"Como o compilador sabe que uma expressão é estática?"** Cada nó recebe `est`, o valor calculado, quando é feito só de literais, constantes e contas. A conta usa as mesmas regras da execução (32 bits, `quociente` truncando em direção a zero). Na geração, um nó com `est` vira constante.
 
-**7. Como `conte` vira palavra reservada e `contador` vira nome?**
-Regra do lexema mais longo: `contador` casa inteiro com `ID`, que é mais longo que `conte`. No
-empate de tamanho vence a regra escrita primeiro, e as palavras reservadas estão antes de `ID`
-(`QuipoLexer.g4`, linhas 6–35 e 71).
+**"Como o `conforme` confere se cobre tudo?"** Os valores dos `sendo` são calculados na compilação. Dois que se cruzam são erro. Sem `contrario`, as faixas são ordenadas e o compilador confere se preenchem do limite inferior ao superior do tipo.
 
-**8. Onde está a mensagem "'==' não existe na Quipo"?**
-O token `HABITO` (`QuipoLexer.g4` linha 39) reconhece `== != && || ; % ...`; a dica vem do
-dicionário `DICAS` em `fase1_lexica.py` (linha 15), usado em `analisar`.
+### Back-end
 
-**9. Por que todos os erros léxicos são listados, e não só o primeiro?**
-Os erros léxicos são independentes entre si: um símbolo inválido não muda o significado do resto.
-`analisar` junta todos numa lista e só no fim lança `ErroCompilacao`. Depois de um texto sem
-fechar, o resto da linha é ignorado (`linha_ignorada`, linha 40) para não gerar erros falsos.
+**"Como uma receita recebe fileiras de qualquer faixa?"** Toda fileira passada a uma receita vira um descritor `{ponteiro do primeiro elemento, primeiro índice, último índice}`. A fatia é o mesmo descritor deslocado. Sem cópia; `primeiro_indice[v]` só lê o campo.
 
-**10. Como funcionam acentos e arquivos de Windows?**
-`quipo.py:ler_fonte` (linha 44) aceita UTF-8, UTF-16 e Latin-1, troca `\r\n` por `\n` e normaliza
-para Unicode NFC. Na IR os nomes com acento viram ASCII em `fase4_gerador_llvm.py:ascii_nome`
-(linha 45).
+**"Como funciona o `muda`?"** O parâmetro recebe o endereço (`i32*`, `double*`...) em vez do valor. Fichas e fileiras já vão por referência; sem `muda`, quem impede a escrita é a análise semântica.
 
-### 4.3 Análise sintática
+**"Por que as locais ficam no bloco de entrada?"** Um `alloca` dentro de um laço aumentaria a pilha a cada volta. No bloco de entrada, o espaço é reservado uma vez por chamada, e a declaração dentro do laço só refaz a inicialização. Fileiras locais grandes (acima de 256 KB) vão para o heap.
 
-**11. Onde a árvore é montada?**
-`fase2_sintatica.py:analisar` (linha 36) cria o `QuipoParser` e chama `parser.programa()`. Cada
-regra da gramática é um método do parser gerado (`gerado/QuipoParser.py`, `def programa` na
-linha 376) que devolve o nó `ProgramaContext` com os filhos.
+**"O `conte` pode estourar no último passo?"** Não. O avanço usa `sadd.with.overflow`; se estourar, o laço termina. `conte i em 2147483646 até 2147483647` funciona.
 
-**12. Como é a precedência na gramática?**
-Pela escada de regras em `QuipoParser.g4`, linhas 43–54:
-`expr → ou → e → nao → igualdade → relacional → aditiva → mult → unaria → potencia → posfixa → primaria`.
-Quanto mais funda a regra, maior a precedência (esquema expressão/termo/fator do livro). Por
-exemplo, em `a + b * c` o `*` fica num nó `mult` abaixo do `aditiva`, então é feito antes.
+**"E o `quociente` por −1?"** O `sdiv` do LLVM falha com −2147483648 / −1. A biblioteca trata o −1 à parte: `quociente` acusa estouro e `resto` dá 0.
 
-**13. E a associatividade?**
-`+ - * /` usam repetição `( op x )*` e são calculados da esquerda para a direita
-(`_aritmetica` na fase 3, linha 786, e na fase 4, linha 642). `^` é `posfixa ( POT unaria )?`:
-o lado direito chama `unaria`, que pode conter outra potência, então associa à direita
-(`2 ^ 3 ^ 2 = 512`). `igualdade` e `relacional` usam `?`: `a < b < c` é erro sintático com dica.
-O `-` unário fica acima da potência, então `-2 ^ 2 = -4`.
+### Conceitos (livro do Aho)
 
-**14. Onde os erros sintáticos são tratados?**
-`fase2_sintatica.py`: em `analisar` (linhas 39–40) trocamos o ouvinte padrão do ANTLR pela classe
-`_Ouvinte` (linha 44). Seu método `syntaxError` (linha 47) recebe o primeiro erro e monta a
-mensagem com `_explicar` (linha 71), que reconhece erros típicos (`x = 5`, `f(x)`, `v[1]`,
-`if`, `e` em vez de `.e.`), ou com `_fim_inesperado` (linha 55), que aponta o `<<` sem `>>`.
+**Léxica e sintática: por que separar?** A léxica agrupa caracteres em tokens com expressões regulares (autômatos finitos); a sintática confere a estrutura com uma gramática livre de contexto (autômato de pilha). Separar simplifica as duas e isola espaços, comentários e acentos. Aho, 3.1.
 
-**15. Por que a análise sintática para no primeiro erro?**
-Depois de um erro sintático o parser precisaria adivinhar como continuar (modo pânico, Aho 4.1.4),
-e isso gera mensagens falsas em sequência. Preferimos uma mensagem certa com a correção. O
-`syntaxError` lança `ErroCompilacao`, que interrompe tudo.
+**Que tipo de analisador o ANTLR gera?** Descendente, por descida recursiva: cada regra vira um método. O ANTLR 4 usa ALL(*), um LL adaptativo. A gramática não tem recursão à esquerda (a escada de precedência usa repetição `*`). Aho, 4.4.
 
-**16. A gramática tem o problema do "else pendente"?**
-Não. Todo bloco é obrigatoriamente delimitado por `<<` e `>>`, então cada `contrario` pertence sem
-ambiguidade ao `quando` cujo bloco acabou de fechar (`condicional`, `QuipoParser.g4` linha 34).
+**Diferença para LR?** O LR (yacc/bison) é ascendente: empilha e reduz; aceita recursão à esquerda e uma classe maior de gramáticas. Aho, 4.5 a 4.7.
 
-### 4.4 Análise semântica
+**Tradução dirigida pela sintaxe no projeto?** Atributos nos nós: na fase 3, o tipo (`ctx.t`) e o valor estático (`ctx.est`) são **sintetizados** (dos filhos para o pai); o escopo atual, a receita atual e o tipo sobre o qual age um seletor fazem o papel de atributos **herdados**. A fase 4 é um esquema de tradução: cada nó emite as instruções da tabela de `docs/traducao.md`. Aho, cap. 5 e 6.4 a 6.6.
 
-**17. Onde está a tabela de símbolos?**
-Em `tabela_simbolos.py`: `Simbolo` (linha 11: nome, categoria, tipo, linha, valor, `por_referencia`,
-`nome_ir`) e `Escopo` (linha 27: um dicionário mais o ponteiro `anterior`). É a tabela encadeada da
-seção 2.7 do livro. A busca é `fase3_semantica.py:buscar` (linha 83), que sobe do escopo atual até
-o global; a inserção é `declarar` (linha 97); `entrar` e `sair` (linhas 130 e 133) empilham e
-desempilham escopos. Há escopo global, um por receita, um por bloco `<< >>` e um por `conte`.
+**Três endereços e SSA?** O LLVM IR é código de três endereços tipado em SSA: cada registrador recebe valor uma vez. As variáveis da Quipo mudam, por isso ficam em memória (`alloca`/`load`/`store`); o `phi` aparece no curto-circuito do `.e.`/`.ou.` e nos laços de inicialização de fileiras. Com otimização, o mem2reg do LLVM promoveria as `alloca` para registradores; usamos `-O0`. Aho, 6.2.
 
-**18. Onde é verificado o tipo da atribuição?**
-`fase3_semantica.py:s_Atribuicao` (linha 410) acha o símbolo, rejeita constante e variável do
-`conte`, aplica `@` e `:` (`seletores`, linha 510) e chama `armazenar` (linha 319), que usa
-`tipos.atribuivel` (`tipos.py`, linha 126). A única conversão implícita é inteiro → real (S10).
+**Registro de ativação?** A área de uma chamada: parâmetros, locais, retorno. Cada `alloca` do bloco de entrada reserva espaço nele; o LLVM monta o quadro de pilha. Por isso a recursão funciona: cada chamada tem as suas variáveis. Globais ficam na área estática (`@qg_nome`). Aho, 7.1 e 7.2.
 
-**19. Onde estão os tipos da linguagem?**
-`tipos.py`: `Basico` (`INTEIRO`, `REAL`, `TEXTO`, `LOGICO`, linha 36), `Faixa` (linha 54),
-`Fileira` (linha 65), `Ficha` (linha 86), `Receita` (linha 100) e os internos `VAZIO` e `ERRO`
-(linha 51). No LLVM, `fase4_gerador_llvm.py:ty` (linha 32) traduz: `i32`, `double`, `i1`, `ptr`,
-`[N x T]` e `%ficha.Nome.k`.
+**Backpatching?** Não foi preciso: os blocos de destino (`conte.fim`, `fim.quando`) são criados como objetos antes de os desvios serem emitidos, e o LLVM aceita referência a um bloco que aparece depois. Aho, 6.7.
 
-**20. Como o compilador evita a cascata de erros?**
-Uma subexpressão errada recebe o tipo `ERRO` (`tipos.py` linha 51); todas as regras ignoram
-operandos `ERRO` sem gerar nova mensagem. Uma declaração com erro registra o símbolo assim mesmo
-(procure "evita cascata" em `fase3_semantica.py`). Demonstração: comando D10 (`cascata.qpo`).
+**Conversão de tipos?** Só a de alargamento, inteiro → real, com `sitofp`. Real → inteiro só explicitamente, com `inteiro_de`/`arredonde`. Aho, 6.5.2.
 
-**21. Por que duas passadas na análise semântica?**
-Para permitir chamar uma receita antes da linha em que ela é declarada, inclusive recursão mútua
-(`exemplos/avancado/ok/05_recursao.qpo`, com `eh_par` e `eh_impar`). A 1ª passada registra tipos
-com faixa, fichas, constantes globais e as assinaturas das receitas (`assinatura`, linha 334); a
-2ª verifica sentenças e corpos (`corpo_receita`, linha 362). Está em `analisar`, linha 47.
-
-**22. Uma variável global pode ser usada antes de declarada?**
-Não (S1). O símbolo guarda `ordem` (posição no arquivo), e `buscar` devolve `None` se a global é
-de um item posterior ao atual. A mensagem diz a linha da declaração (`nao_declarado`, linha 136).
-
-**23. Onde é verificado o `conte`?**
-`fase3_semantica.py:s_Conte` (linha 465): limites inteiros, passo diferente de zero, novo escopo
-com a variável do laço (categoria `conte`, que não pode receber valor) e contador de laços para o
-`basta` (`s_Interrupcao`, linha 485).
-
-**24. Onde são verificadas as chamadas de receita?**
-`fase3_semantica.py:chamada` (linha 575) e `argumentos_receita` (linha 606): a receita existe,
-número de argumentos, tipo de cada um, e fileira/ficha precisa ser variável, posição ou campo,
-porque vai por referência. Procedimento (sem `dá`) dentro de expressão é erro (S26). As nativas
-ficam em `nativa` (linha 634) e a lista em `NATIVAS` (linha 25).
-
-**25. Onde se verifica `devolva` e a receita sem `devolva`?**
-`s_Retorno` (linha 490) confere o valor contra o tipo de retorno; `corpo_receita` (linha 362)
-acusa receita com `dá` sem nenhum `devolva` (S24).
-
-**26. O que são as expressões constantes?**
-Na fase 3, cada nó de expressão recebe `.const` quando o valor pode ser calculado na compilação
-(literais, constantes `fixo em` e operadores); o cálculo é `_calcula` (linha 914). Isso permite
-verificar na compilação índice e faixa constantes (S12, S13). A fase 4 usa o valor pronto
-(`valor`, linha 562): `2 ^ 3 ^ 2` vira `512` na IR.
-
-**27. Divisão por zero é erro de compilação?**
-Não, é erro de execução (S18), mesmo com divisor constante, porque um ramo que nunca executa não
-deve impedir a compilação. Na fase 3, `_aritmetica` não calcula a constante quando o divisor é
-zero; na fase 4, `_aritmetica` (linha 642) chama `@__qp_divisor_i32` ou `@__qp_divisor_f64`
-antes de `sdiv`/`srem`/`fdiv` (`ambiente_execucao.py`, linhas 216 e 221).
-
-**28. Equivalência de tipos: por nome ou estrutural?**
-Fileira é estrutural: mesma faixa e mesmo elemento (`tipos.Fileira.__eq__`). Ficha é por nome:
-duas fichas são iguais só se forem a mesma declaração (`Tipo.__eq__` compara identidade). Livro,
-seção 6.3.2.
-
-### 4.5 Geração de código (LLVM IR)
-
-**29. Onde fica o `main`?**
-`fase4_gerador_llvm.py:principal` (linha 180) gera `define i32 @main()`: primeiro dá o valor
-inicial a todas as globais, depois traduz as sentenças do nível do arquivo e termina com
-`ret i32 0`. Cada receita vira `define T @r.nome.N(...)` em `receita` (linha 193). O módulo inteiro
-é montado em `gerar` (linha 134).
-
-**30. Como o `conte` vira IR?**
-`fase4_gerador_llvm.py:s_Conte` (linha 339): duas `alloca i32` (a variável e o limite), avaliados
-uma vez; blocos `conte.cond` (primeiro teste com `icmp sle`, ou `sge` se o passo é negativo),
-`conte.corpo`, `conte.prox` (soma o passo em `i64` com `sext`, compara e faz `trunc`, para não
-dar a volta no inteiro) e `conte.fim`. O `basta` é `br label` para o `fim` do laço mais interno
-(`s_Interrupcao`, linha 376, usando a pilha `self.lacos`). Ver a IR do comando D4.
-
-**31. Onde é feito o curto-circuito?**
-`fase4_gerador_llvm.py:_logica` (linha 577), usado por `x_Ou` e `x_E`. O resultado fica numa
-`alloca i1`; depois de cada operando há um `br i1` que salta direto para `logico.fim` quando o
-resultado já está decidido (falso no `.e.`, verdadeiro no `.ou.`). Livro, seção 6.6.2. Comando D5.
-
-**32. Como funciona a passagem por referência?**
-Na fase 3, `corpo_receita` marca `por_referencia = True` nos parâmetros fileira ou ficha
-(`tabela_simbolos.Simbolo`, campo da linha 22), e `argumentos_receita` exige que o argumento seja
-variável, posição ou campo. Na fase 4, `receita` (linha 193) declara esse parâmetro como `ptr` e
-usa o próprio argumento como endereço; `chamada` (linha 471) passa o endereço calculado por
-`endereco_lvalue` (linha 444). Tipos básicos vão por valor: o argumento é copiado para uma
-`alloca` no início da função.
-
-**33. Como se acessa `v@i`?**
-`fase4_gerador_llvm.py:endereco` (linha 415). Índice constante: o deslocamento `i − A` é calculado
-na compilação. Índice variável: `@__qp_indice` (`ambiente_execucao.py`, linha 186) confere
-`A ≤ i ≤ B` e devolve `i − A`; depois vem `getelementptr [N x T], ptr v, i32 0, i32 desloc`
-(base + deslocamento × largura, seção 6.4.3). O campo `p:c` é um `getelementptr` com a posição do
-campo na ficha.
-
-**34. Onde está a conversão inteiro → real?**
-`fase4_gerador_llvm.py:converter` (linha 389) emite `sitofp i32 ... to double` (ou converte a
-constante na hora); `convertido` (linha 398) converte e, se o destino é tipo com faixa, chama
-`verificar_faixa` (linha 406) → `@__qp_faixa_i32` / `@__qp_faixa_f64`.
-
-**35. Como o `mostre` vira IR?**
-Fase 3: `nativa` confere os argumentos e o `com N casas`. Fase 4: `nativa` (linha 495) avalia os
-argumentos da esquerda para a direita e chama `@__qp_escreve_i32/f64/txt/log` e, no `mostre`,
-`@__qp_nova_linha`. Essas rotinas estão em `ambiente_execucao.py:rotinas` (linhas 60–80) e usam o
-`printf` da biblioteca C.
-
-**36. Como a entrada é lida pelo programa gerado?**
-`pegue_inteiro/real/texto` viram `@__qp_pegue_i32/f64/txt` (`ambiente_execucao.py`, linhas 103,
-147 e 160), que usam `scanf`. Fim da entrada devolve 0, 0.0 ou ""; entrada inválida é erro de
-execução. `acabou[]` usa `getchar`/`ungetc` (linha 171).
-
-**37. Por que as rotinas de apoio não aparecem sempre na IR?**
-`GeradorLLVM.usar` (linha 92) marca cada rotina pedida; `ambiente` (linha 167) chama
-`ambiente_execucao.rotinas`, que só escreve as marcadas. As reduções (`soma_de` etc.) são geradas
-por tipo de elemento em `ambiente_execucao.reducao` (linha 261).
-
-**38. Como ficam os textos na IR?**
-Como `ptr` para uma string C em UTF-8. Cada literal distinto vira uma constante global `@.txt.N`
-(`GeradorLLVM.cadeia`, linha 86; formato em `ambiente_execucao.constante_texto`, linha 36).
-Comparação de textos usa `strcmp` (`_comparar`, linha 618).
-
-**39. E uma fileira local muito grande?**
-`GeradorLLVM.alocar` (linha 119): até 65536 células vai para a pilha (`alloca`); acima disso vai
-para o heap (`@__qp_reservar`, que chama `malloc`), e `terminar` (linha 103) coloca `free` antes de
-cada `ret`.
-
-**40. Como os nomes da IR ficam únicos?**
-Um contador só: `numero`, `novo` (rótulos como `durante.cond.12`) e `temp` (`%t13`), linhas 74–85.
-
-**41. Onde o `exige` é verificado na execução?**
-`fase4_gerador_llvm.py:receita` (linha 193): a receita com `exige` recebe um parâmetro extra
-`i32 %linha.chamada`; na entrada calcula a condição e faz `br` para o corpo ou para
-`@__qp_erro_exige` (`ambiente_execucao.py`, linha 250), que mostra a linha da chamada.
-
-### 4.6 Linha de comando, executável e testes
-
-**42. Onde os erros vão para a saída padrão?**
-Erros de compilação: `quipo.py:main` faz `print(m)` de cada mensagem (linhas 114–115), apaga um executável antigo de mesmo nome (`apagar_saidas_antigas`) e devolve 1.
-Os ouvintes padrão do ANTLR, que escrevem em stderr, foram removidos (`fase1_lexica.py` linha 36;
-`fase2_sintatica.py` linhas 39–40). Erros de execução: `ambiente_execucao.py:falha` (linha 53)
-chama `printf` (stdout) e `exit(1)`.
-
-**43. Onde o clang é chamado? Como se gera o executável?**
-`quipo.py:gerar_executavel` (linha 79): procura o `clang` com `shutil.which` e executa
-`clang -O0 -Wno-override-module nome.ll -o nome -lm` (no macOS também
-`-Wl,-stack_size,0x10000000`, pilha de 256 MB). Antes, `main` grava a IR em `nome.ll`; se o
-clang der certo, imprime a IR na saída padrão (linha 117) e devolve 0; se falhar, devolve 2.
-
-**44. Como é o formato das mensagens e os códigos de saída?**
-`Erro léxico|sintático|semântico na linha N: mensagem`, código 1; `Erro interno ...`, código 2;
-sucesso, código 0. O prefixo léxico é posto em `fase1_lexica.analisar`, o sintático em
-`_Ouvinte.syntaxError` e o semântico em `quipo.compilar`.
-
-**45. Precisa instalar o ANTLR?**
-Não. O runtime Python do ANTLR 4.13.2 está na pasta `antlr4/` e os analisadores gerados em
-`gerado/`. O Java só é necessário para regerar o parser depois de mudar um `.g4`, com
-`./gerar_parser.sh` (usa `ferramentas/antlr-4.13.2-complete.jar`).
-
-**46. Como o `testar.py` funciona?**
-`testar.py:testar` (linha 34) compila cada `.qpo` pela entrada padrão. Em `ok/`, exige código 0,
-executa com o `.in` e compara a saída com o `.esperado`. Em `erro/`, exige código 1 e as mesmas
-mensagens. São 76 exemplos (23 corretos e 53 com erro).
-
-### 4.7 Perguntas conceituais (livro do Aho)
-
-**47. Qual a diferença entre análise léxica e sintática? Por que separar?**
-A léxica agrupa caracteres em tokens usando expressões regulares (reconhecidas por autômatos
-finitos); a sintática verifica a estrutura dos tokens com uma gramática livre de contexto
-(autômato de pilha). Separar simplifica as duas gramáticas, deixa o léxico eficiente e isola
-detalhes do texto (espaços, comentários, acentos). Aho, seção 3.1.
-
-**48. O ANTLR gera que tipo de analisador?**
-Descendente (top-down), por descida recursiva: cada regra vira um método. O ANTLR 4 usa ALL(*), um
-LL adaptativo que olha quantos tokens precisar à frente para escolher a alternativa. A gramática
-não tem recursão à esquerda (usamos repetição `*` na escada de precedência), como se espera de
-gramáticas LL. Aho, seção 4.4.
-
-**49. Qual a diferença para um analisador LR?**
-O LR (yacc/bison) é ascendente: empilha tokens e reduz pelo lado direito das produções; aceita
-recursão à esquerda e uma classe maior de gramáticas. O LL decide a produção olhando à frente,
-de cima para baixo. Usamos o ANTLR, ferramenta da disciplina. Aho, seções 4.4 a 4.7.
-
-**50. O que é tradução dirigida pela sintaxe no projeto de vocês?**
-Atributos associados aos nós da árvore e regras para calculá-los. Na fase 3, `.tipo` e `.const`
-são **sintetizados** (vêm dos filhos para o pai); o escopo atual, a receita atual e o tipo sobre
-o qual age um seletor (`tipo_base`) fazem o papel de atributos **herdados**. A fase 4 é um esquema
-de tradução: ao visitar cada nó, emite as instruções da tabela de `docs/traducao.md`. Aho,
-capítulo 5 e seções 6.4 a 6.6.
-
-**51. Código de três endereços e SSA: o que o LLVM usa?**
-Código de três endereços tem no máximo um operador por instrução (`x = y op z`), com temporários.
-O LLVM IR é um código de três endereços tipado em forma **SSA**: cada registrador `%t` recebe valor
-uma única vez. Como as variáveis da Quipo mudam de valor, elas ficam na memória (`alloca`, `load`,
-`store`) e não precisamos de `phi`; o `phi` só aparece nas rotinas de redução
-(`ambiente_execucao.reducao`). Com otimização, o passo mem2reg do LLVM promoveria as `alloca` para
-registradores SSA com `phi`; usamos `-O0`. Aho, seção 6.2 (6.2.4: SSA).
-
-**52. O que é registro de ativação e onde aparece?**
-É a área de memória de uma chamada: parâmetros, variáveis locais, endereço de retorno. Cada
-chamada de receita cria um novo registro na pilha. No nosso código, cada `alloca` no bloco
-`entrada` reserva um espaço nesse registro (`GeradorLLVM.alocar`, linha 119); o back-end do LLVM
-monta o quadro de pilha. Por isso a recursão funciona: cada chamada tem as suas variáveis. Globais
-ficam na área estática (`@g.nome = global`) e fileiras locais grandes no heap. Aho, seções 7.1 e 7.2.
-
-**53. Vocês usaram backpatching para os desvios?**
-Não foi preciso. O backpatching (Aho, seção 6.7) serve para preencher depois o destino de um desvio
-gerado antes de o rótulo existir. Como geramos IR em texto, criamos os nomes dos rótulos antes
-(`novo('conte.fim')`) e o LLVM aceita referência a rótulo que aparece mais adiante.
-
-**54. Como tratam conversão de tipos?**
-Só há coerção de alargamento, inteiro → real (S10, `tipos.atribuivel`), feita com `sitofp`
-(`GeradorLLVM.converter`). Real para inteiro só explicitamente, com `inteiro_de`, que vira `fptosi`.
-Aho, seção 6.5.2.
-
-**55. Por que gerar código intermediário em vez de assembly?**
-Separa a vanguarda (front-end, dependente da linguagem) da retaguarda (back-end, dependente da
-máquina). O LLVM faz a seleção de instruções e a alocação de registradores para a máquina real;
-o mesmo `.ll` serve para ARM (este Mac) e x86. Aho, seção 1.2.
+**Por que código intermediário?** Separa a parte que depende da linguagem da que depende da máquina: o mesmo `.ll` serve para ARM (Mac M) e x86. Aho, 1.2.
 
 ---
 
-## 5. Plano B
+## 6. Plano B
 
-**Se o clang falhar** (por exemplo, "clang não foi encontrado" depois de uma atualização do macOS):
-- Os erros léxicos, sintáticos e semânticos (D6 a D10) **não dependem do clang**: continuam
-  funcionando e mostram os itens a, c.II, d, e, f.
-- A IR é gravada em `nome.ll` **antes** de chamar o clang. Mostre-a com `cat $D/media.ll`
-  (conferido: sem clang, o compilador grava o `.ll` e escreve
-  `Erro interno: o clang não foi encontrado (no macOS: xcode-select --install)`).
-- Os executáveis gerados na preparação continuam em `/tmp/quipo_demo` (`$D/vendas`, `$D/alunos`,
-  ...). Por isso vale rodar D1 a D4 e D11 **antes** da apresentação.
-- Conferir antes: `xcrun --find clang` deve mostrar `/Library/Developer/CommandLineTools/usr/bin/clang`.
-  Se não mostrar, reinstalar com `xcode-select --install` (leva alguns minutos; fazer em casa).
+**Se o clang falhar** ("não foi encontrado o clang" depois de uma atualização do macOS):
+- Os erros léxicos, sintáticos e semânticos (D6 a D10) **não dependem do clang**.
+- Conferir antes: `xcrun --find clang` deve mostrar `/Library/Developer/CommandLineTools/usr/bin/clang`. Se não, `xcode-select --install` (leva minutos; fazer em casa).
+- Alternativa: `python3 -m pip install --user llvmlite`. Sem clang, o compilador passa a usar o LLVM do llvmlite e o `cc`.
 
-**Se o `python3` do Homebrew falhar**, usar o do sistema (conferido: Python 3.9.6 compila e roda):
-```
-/usr/bin/python3 quipo.py -o $D/quadrados < $D/quadrados.qpo > /dev/null && $D/quadrados
-```
+**Se o `python3` do Homebrew falhar**, usar o do sistema: `/usr/bin/python3 quipo.py -o $D/quadrados < $D/quadrados.qpo > /dev/null && $D/quadrados`.
 
-**Se o HD externo ("HD duda") não montar** (ele desmontou sozinho durante a preparação deste
-roteiro), copiar antes a pasta `compilador` para o disco interno:
+**Se o HD externo não montar**, copiar antes a pasta para o disco interno:
 ```
 cp -R "/Volumes/HD duda/analisador/projeto_final/compilador" ~/Desktop/compilador_quipo
 cd ~/Desktop/compilador_quipo && python3 testar.py
 ```
-Nos comandos da seção 3, troque então o `cd` por `cd ~/Desktop/compilador_quipo`. Ter também uma
-cópia no pendrive ou na nuvem (o mesmo ZIP da entrega).
+Ter também o ZIP da entrega (`projeto_final/quipo_etapa2.zip`) no pendrive ou na nuvem.
 
-**Se o terminal inteiro falhar (ou não houver tempo)**:
-- Abrir `apresentacao/demo_saidas.txt`: tem a saída real de cada comando da seção 3.
-- Mostrar no editor os pares `.qpo`/`.esperado` de cada nível (`exemplos/<nível>/ok/` e `erro/`):
-  o `.esperado` de `erro/` é exatamente o que o compilador imprime.
-- Seguir as explicações de código da seção 2, que só precisam do editor.
-
-**Se a apresentação for em outro computador**: precisa de Python 3.8+ e clang (Linux:
-`sudo apt install python3 clang`). Nada de `pip`. No Linux a rotina de entrada usa `@stdin` em vez
-de `@__stdinp` (`ambiente_execucao.py`, constante `STDIN`), escolhida automaticamente.
-
----
-
-## 6. Pontos que o professor pode notar (respostas prontas)
-
-- **"Por que há dois `store` seguidos na global `soma`?"** Todas as globais recebem o valor inicial
-  no começo do `@main` (`principal`), porque uma receita chamada antes da linha da declaração pode
-  usá-la e precisa encontrar um valor definido (`exemplos/avancado/ok/06_globais_e_locais.qpo`
-  chama `mostra_contador[]` antes de `contador é inteiro vale 0`). O segundo `store` é o `vale`,
-  executado quando o programa chega àquela linha.
-- **"Em `docs/traducao.md` está `%ficha.Nome`, mas na IR aparece `%ficha.Resumo.0`."** O número é
-  um sufixo para os nomes de tipo nunca colidirem (por exemplo, duas fichas cujos nomes ficam iguais
-  depois de tirar os acentos). Vale acertar o documento antes da entrega de 04/12.
-- **"Para que serve o `QuipoParserVisitor.py` se vocês não usam?"** É gerado pela opção `-visitor`
-  do `gerar_parser.sh`. Usamos o mesmo padrão com despacho pelo nome do método (pergunta 4).
-- **"A divisão por 10 no exemplo não tem verificação de zero."** Correto: divisor constante
-  diferente de zero não precisa (`f.const` não é `None` nem 0 em `_aritmetica`); qualquer outro
-  divisor é verificado na execução.
+**Se o terminal inteiro falhar:** abrir `apresentacao/demo_saidas.txt` (saída real de cada comando) e mostrar no editor os pares `.qpo`/`.esperado` de `exemplos/`; o `.esperado` de `erro/` é exatamente o que o compilador imprime.

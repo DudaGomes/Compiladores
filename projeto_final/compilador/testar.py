@@ -7,7 +7,7 @@ Estrutura:  exemplos/<nível>/ok/<nome>.qpo     programa correto
                                  <nome>.esperado  mensagens de erro esperadas
 
 Para um exemplo 'ok': compila (fonte pela entrada padrão), exige código 0,
-executa o programa com <nome>.in e compara a saída com <nome>.esperado.
+executa o programa com <nome>.in e compara a saída (padrão e de erro) com <nome>.esperado.
 Para um exemplo 'erro': compila e exige código 1 e as mensagens esperadas.
 
 Uso:  python3 testar.py            todos os exemplos
@@ -48,7 +48,9 @@ def testar(fonte, temp):
         return True, r.stdout.strip().splitlines()[0]
     if r.returncode != 0:
         return False, 'não compilou:\n  ' + r.stdout.strip()[:500]
-    p = subprocess.run([exe], input=ler(raiz + '.in'), capture_output=True, text=True, timeout=10)
+    # a saída de erro entra junto: os erros de execução são escritos nela
+    p = subprocess.run([exe], input=ler(raiz + '.in'), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                       text=True, timeout=10)
     if p.stdout != esperado:
         return False, f'saída diferente:\n  obtido:   {p.stdout!r}\n  esperado: {esperado!r}'
     return True, ''

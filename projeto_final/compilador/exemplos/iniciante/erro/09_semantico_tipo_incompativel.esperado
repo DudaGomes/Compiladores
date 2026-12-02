@@ -1,1 +1,1 @@
-Erro semântico na linha 4: 'media' é inteiro, mas o valor é real
+Erro semântico na linha 4: um real não vira inteiro sozinho; use inteiro_de[...] ou arredonde[...]

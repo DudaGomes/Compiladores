@@ -1,0 +1,16 @@
+pontos é inteiro vale pegue_inteiro[]
+conforme pontos <<
+    sendo 90 até 100 << mostre["A"] >>
+    sendo 70 até 89 << mostre["B"] >>
+    sendo 50 até 69 << mostre["C"] >>
+    contrario << mostre["D"] >>
+>>
+
+tipo Mes é inteiro 1 até 12
+m é Mes vale pegue_inteiro[]
+conforme m <<                          # sem contrario: os ramos cobrem 1 até 12
+    sendo 12, 1 até 2 << mostre["verão"] >>
+    sendo 3 até 5 << mostre["outono"] >>
+    sendo 6 até 8 << mostre["inverno"] >>
+    sendo 9 até 11 << mostre["primavera"] >>
+>>

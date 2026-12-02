@@ -1,0 +1,32 @@
+# fichas com muda, ficha com fileira passada a receita, globais
+ficha Conta <<
+    titular é texto
+    saldo é real
+    historico é fileira 1 até 5 de real
+    n é inteiro
+>>
+operacoes é inteiro vale 0
+receita deposita usa muda c é Conta, valor é real exige valor > 0 <<
+    c:saldo recebe c:saldo + valor
+    c:n recebe c:n + 1
+    c:historico@(c:n) recebe valor
+    operacoes recebe operacoes + 1
+>>
+receita media_mov usa h é fileira de real dá real << devolva media_de[h] >>
+receita transfere usa muda a é Conta, muda b é Conta, v é real <<
+    a:saldo recebe a:saldo - v
+    deposita[b, v]
+>>
+x é Conta
+y é Conta
+x:titular recebe "Ana"
+y:titular recebe "Bia"
+deposita[x, 100.0]
+deposita[x, 50.5]
+transfere[x, y, 30.25]
+mostre[x:titular, " ", x:saldo, " ", y:titular, " ", y:saldo, " ops=", operacoes]
+mostre["média dos depósitos de x: ", media_mov[x:historico@(1 até x:n)] com 3 casas]
+copia é Conta
+copia recebe x
+deposita[x, 1.0]
+mostre[copia:saldo, " ", x:saldo, " ", copia:n, " ", x:n]

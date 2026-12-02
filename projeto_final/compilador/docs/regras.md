@@ -1,184 +1,179 @@
 # Quipo: regras léxicas, sintáticas e semânticas
 
-Este documento atende ao item 3.2(a) do enunciado. As regras léxicas e sintáticas estão
-escritas para o ANTLR 4 em `gramatica/QuipoLexer.g4` e `gramatica/QuipoParser.g4`; o ANTLR gera a
-partir delas o analisador léxico e o sintático (pasta `gerado/`). As regras semânticas estão
-implementadas em `fase3_semantica.py`; no código, cada regra aparece como `Regra Sxx`
-(ex.: procure `Regra S20` para achar a verificação do `conte`).
+Este documento atende ao item 3.2(a) do enunciado. As regras léxicas e sintáticas estão escritas para o ANTLR 4 em `gramatica/QuipoLexer.g4` e `gramatica/QuipoParser.g4`. A partir delas, o ANTLR gera o analisador léxico e o sintático (pasta `gerado/`). As regras semânticas estão em `fase3_semantica.py`.
 
-O código-fonte é normalizado antes da análise: UTF-8 (com ou sem BOM), quebras de linha `\r\n`
-convertidas para `\n` e normalização Unicode NFC.
+Antes da análise, o código-fonte é normalizado para Unicode NFC.
 
 ---
 
-## 1. Regras léxicas (`QuipoLexer.g4`)
+## 1. Regras léxicas (`QuipoLexer.g4`, `fase1_lexica.py`)
 
-O analisador léxico escolhe sempre o **lexema mais longo**; entre lexemas de mesmo tamanho, vence a
-regra escrita primeiro. Por isso as palavras reservadas vêm antes de `ID` (`conte` é palavra
-reservada, `contador` é identificador) e `<=` vence `<`.
+O analisador léxico escolhe sempre o **lexema mais longo**. Entre lexemas do mesmo tamanho, vence a regra escrita primeiro. Por isso as palavras reservadas vêm antes de `ID` (`conte` é palavra reservada, `contador` é nome) e `<=` vence `<`.
+
+**Palavras reservadas não distinguem acento nem maiúscula.** Isso fica na própria gramática: cada letra é um fragmento que aceita as variantes (`fragment A_ : [aAáàâãäÁÀÂÃÄ]`). Assim, `até`, `ATE` e `ate` são o mesmo token. A exceção é `é`: sem acento, ela se escreve `eh`, porque `e` é um nome livre. Os nomes (`ID`) são comparados sem acento e sem maiúscula na análise semântica (`Média` = `media`).
 
 | Token | Padrão | Exemplos |
 |---|---|---|
-| Palavras reservadas | `inteiro real texto logico/lógico fileira ficha tipo até/ate é/eh vale fixo em de recebe quando contrario/contrário durante conte pulando basta receita usa dá/da exige devolva com casas/casa verdade mentira quociente resto` | `quando`, `até` |
-| `ID` | `[letra _] [letra dígito _]*` (letras com acento são aceitas) | `média`, `total_1` |
+| Palavras reservadas | `inteiro real texto lógico fileira ficha tipo é/eh vale fixo em de até recebe quando contrário conforme sendo durante conte pulando basta receita usa muda dá exige garante devolva devolvido com casas casa verdade mentira quociente resto` | `quando`, `ATÉ` |
+| `ID` | `[letra _] [letra dígito _]*`, com letras acentuadas | `média`, `total_1` |
 | `INT_LIT` | `[0-9]+` | `42` |
-| `REAL_LIT` | `[0-9]+ . [0-9]+` | `3.14` |
-| `TEXTO_LIT` | `"` ... `"` numa linha, escapes `\n \t \" \\` | `"Olá\n"` |
-| Operadores | `+ - * / ^ = ~= < <= > >= .e. .ou. .nao./.não.` | |
+| `REAL_LIT` | `[0-9]+ . [0-9]+` (dígitos dos dois lados do ponto) | `3.14` |
+| `TEXTO_LIT` | `"` ... `"` numa linha, com os escapes `\n \t \" \\` | `"Olá\n"` |
+| Lógicos | `.e.` `.ou.` `.não.` (também `.nao.`) | |
+| Operadores | `+ - * / ^ = ~= < <= > >=` | |
 | Delimitadores | `<< >> [ ] ( ) , @ :` | |
-| `NL` | quebra de linha (separa sentenças) | |
-| Ignorados | espaços, tabulações, comentários `#` até o fim da linha | |
+| `NL` | quebra de linha: encerra a sentença | |
+| Ignorados | espaços, tabulações e comentários de `#` até o fim da linha | |
 
 ### Erros léxicos (todos são informados, com a linha)
 
+A gramática tem tokens que existem só para reconhecer formas de outras linguagens e dar a sugestão certa:
+
 | Situação | Mensagem |
 |---|---|
-| Símbolo que não pertence à linguagem | `Erro léxico na linha N: símbolo inválido '$'` |
-| Símbolo de outra linguagem (`== != && \|\| ! ~ /\ \/ { } ; := % ..`) | `Erro léxico na linha N: '==' não existe na Quipo: use '=' para comparar` |
-| Texto sem aspas de fechamento ou escape inválido | `Erro léxico na linha N: texto sem aspas de fechamento ou com escape inválido ...` |
-| Inteiro maior que 2147483647 | `Erro léxico na linha N: o número ... não cabe em inteiro` |
+| `== != <> && \|\| ! { } ; := % ..` | `'&&' não existe na Quipo; use .e.` |
+| Número com expoente (`1e-6`) | `'1e-6' não existe; escreva o real por extenso (0.000001)` |
+| Texto sem aspas de fechamento ou com escape inválido | `texto com escape inválido ou sem aspas de fechamento` |
+| Lógico desconhecido (`.and.`, `.not.`) | `'.and.' não existe; os lógicos são .e. .ou. .não.` |
+| Caractere que não pertence à linguagem | `caractere inválido '§'` |
 
 ---
 
-## 2. Regras sintáticas (`QuipoParser.g4`)
+## 2. Regras sintáticas (`QuipoParser.g4`, `fase2_sintatica.py`)
 
-Gramática em EBNF (`NL` = quebra de linha). Uma sentença por linha; blocos entre `<<` e `>>`.
-A precedência dos operadores está codificada na escada de regras `expr → ou → e → nao → igualdade →
-relacional → aditiva → mult → unaria → potencia → posfixa → primaria` (da mais fraca para a mais
-forte), como no esquema expressão/termo/fator do livro.
+A gramática é a do Apêndice A da especificação:
 
 ```
-programa    → NL* ( item ( NL+ item )* )? NL* EOF
-item        → declTipo | declFicha | declReceita | sentenca
-declTipo    → 'tipo' ID 'é' ( 'inteiro' | 'real' ) 'de' limiteNum 'até' limiteNum
-limiteNum   → '-'? ( INT | REAL ) | ID
-declFicha   → 'ficha' ID '<<' NL* campo ( NL+ campo )* NL* '>>'
-campo       → ID 'é' tipo
-declReceita → 'receita' ID ( 'usa' param ( ',' param )* )? ( 'dá' tipoRetorno )? ( 'exige' expr )? bloco
-param       → ID 'é' tipo
-tipoRetorno → tipoBasico | ID                                     (ID = tipo com faixa)
-bloco       → '<<' NL* ( sentenca ( NL+ sentenca )* )? NL* '>>'
-sentenca    → declaracao | atribuicao | chamada | condicional | durante | conte | interrupcao | retorno
-declaracao  → ID 'é' tipo ( 'vale' expr | 'fixo' 'em' literal )?
-literal     → '-'? ( INT | REAL ) | TEXTO | 'verdade' | 'mentira'
-tipo        → tipoBasico | 'fileira' limite 'até' limite 'de' ( tipoBasico | ID ) | ID
-limite      → '-'? INT | ID
-tipoBasico  → 'inteiro' | 'real' | 'texto' | 'lógico'
-atribuicao  → ID seletor* 'recebe' expr
-seletor     → '@' ( '-'? INT | ID | '(' expr ')' ) | ':' ID
-condicional → 'quando' expr bloco ( NL* 'contrario' ( condicional | bloco ) )?
-durante     → 'durante' expr bloco
-conte       → 'conte' ID 'em' expr 'até' expr ( 'pulando' '-'? INT )? bloco
-interrupcao → 'basta'
-retorno     → 'devolva' expr?
-chamada     → ID '[' ( argumento ( ',' argumento )* )? ']'
-argumento   → expr ( 'com' INT ( 'casas' | 'casa' ) )?
-expr        → ou
-ou          → e ( '.ou.' e )*
-e           → nao ( '.e.' nao )*
-nao         → '.nao.' nao | igualdade
-igualdade   → relacional ( ( '=' | '~=' ) relacional )?          (não associativo)
-relacional  → aditiva ( ( '<' | '<=' | '>' | '>=' ) aditiva )?   (não associativo)
-aditiva     → mult ( ( '+' | '-' ) mult )*
-mult        → unaria ( ( '*' | '/' | 'quociente' | 'resto' ) unaria )*
-unaria      → '-' unaria | potencia
-potencia    → posfixa ( '^' unaria )?                             (associa à direita)
-posfixa     → primaria seletor*
-primaria    → INT | REAL | TEXTO | 'verdade' | 'mentira' | chamada | ID | '(' expr ')'
+programa     → NL* ( item ( NL+ item )* )? NL* EOF
+item         → declTipo | declFicha | declReceita | sentenca
+declTipo     → 'tipo' ID 'é' ( 'inteiro' | 'real' ) expr 'até' expr
+declFicha    → 'ficha' ID NL* '<<' NL* campo ( NL+ campo )* NL* '>>'
+declReceita  → 'receita' ID ( 'usa' param ( ',' param )* )? ( 'dá' tipoBase )?
+               ( 'exige' expr )? ( 'garante' expr )? NL* bloco
+param        → 'muda'? ID 'é' ( tipo | 'fileira' 'de' tipoBase )
+bloco        → '<<' NL* ( sentenca ( NL+ sentenca )* )? NL* '>>'
+sentenca     → declaracao | atribuicao | chamada | condicional | conforme
+             | durante | conte | interrupcao | retorno
+declaracao   → ID 'é' tipo ( 'vale' expr | 'fixo' 'em' expr )?
+tipo         → tipoBase | 'fileira' expr 'até' expr 'de' tipoBase
+atribuicao   → alvo 'recebe' expr
+alvo         → ID seletor*
+seletor      → '@' ( INT | ID | '-' INT | '-' ID | '(' expr ( 'até' expr )? ')' ) | ':' ID
+condicional  → 'quando' expr NL* bloco ( NL* 'contrário' NL* ( condicional | bloco ) )?
+conforme     → 'conforme' expr NL* '<<' NL* ramo ( NL+ ramo )* ( NL* 'contrário' NL* bloco )? NL* '>>'
+ramo         → 'sendo' opcao ( ',' opcao )* NL* bloco
+durante      → 'durante' expr NL* bloco
+conte        → 'conte' ID 'em' expr 'até' expr ( 'pulando' expr )? NL* bloco
+interrupcao  → 'basta' ( 'quando' expr )?
+retorno      → 'devolva' expr?
+chamada      → ID '[' ( argumento ( ',' argumento )* )? ']'
+argumento    → expr ( 'com' expr ( 'casas' | 'casa' ) )?
 ```
+
+**A precedência está na cadeia de regras das expressões.** Cada nível da tabela do item II é uma regra, e cada regra chama a do nível seguinte:
+
+```
+expr → ou → e → nao → igualdade → relacional → aditiva → mult → unaria → potencia → posfixa → primaria
+```
+
+| Regra | Operadores | Detalhe |
+|---|---|---|
+| `ou`, `e` | `.ou.`, `.e.` | `( op x )*`: associativos à esquerda |
+| `nao` | `.não.` | recursiva à direita; fica abaixo das comparações |
+| `igualdade`, `relacional` | `= ~=`, `< <= > >=` | `( op x )?`: não associativos, por isso `a < b < c` é erro de sintaxe |
+| `aditiva`, `mult` | `+ -`, `* / quociente resto` | associativos à esquerda |
+| `unaria` | `-` | recursiva; fica abaixo da potência, então `-2 ^ 2` = −4 |
+| `potencia` | `^` | `posfixa ( '^' unaria )?`: associativa à direita (`2 ^ 3 ^ 2` = 512) |
+| `posfixa` | `v@i`, `p:c`, `f[...]` | seletores aplicados da esquerda para a direita |
 
 ### Erros sintáticos
 
-A análise para no **primeiro** erro sintático, informando a linha. Para os erros típicos, a
-mensagem traz a correção:
+A análise para no **primeiro** erro sintático: depois dele a árvore fica incompleta, e os erros seguintes seriam ruído. `fase2_sintatica.py` olha o token que falhou e os vizinhos e troca a mensagem do ANTLR por uma dica:
 
-| Programa | Mensagem |
+| Situação | Mensagem |
 |---|---|
-| `x = 5` | `Erro sintático na linha N: para atribuir use 'recebe' (o '=' só compara)` |
-| `mostre(1)` | `Erro sintático na linha N: chamadas usam colchetes: escreva mostre[...]` |
-| `v[1] recebe 2` | `Erro sintático na linha N: posição de fileira usa '@': escreva v@índice recebe ...` |
-| `quando a > 0 e b > 0 ...` | `Erro sintático na linha N: o operador lógico se escreve '.e.'` |
-| `receita é real` | `Erro sintático na linha N: 'receita' é palavra reservada e não pode ser usada como nome` |
-| `contrario << ... >>` sem `quando` antes | `Erro sintático na linha N: 'contrario' precisa vir logo depois do bloco de um 'quando': quando CONDIÇÃO << ... >> contrario << ... >>` |
-| `quando x > 0 contrario << ... >>` | `Erro sintático na linha N: falta o bloco << ... >> do 'quando' antes do 'contrario'` |
-| `conte i em 1 a 10`, `conte i de 1 até 10`, `conte i = 1 até 10` | `Erro sintático na linha N: o 'conte' se escreve: conte i em INÍCIO até FIM << ... >>` |
-| `receita f(x é inteiro) dá inteiro` | `Erro sintático na linha N: os parâmetros vêm depois de 'usa', sem parênteses: receita f usa a é inteiro, b é inteiro dá TIPO << ... >>` |
-| `receita f() dá inteiro` | `Erro sintático na linha N: receita sem parâmetros não leva parênteses: escreva receita f << ... >> ou receita f dá TIPO << ... >>` |
-| `receita f dá real usa n é inteiro` | `Erro sintático na linha N: a ordem do cabeçalho é: receita f usa PARÂMETROS dá TIPO exige CONDIÇÃO << ... >> (cada parte é opcional, mas vem nessa ordem)` |
-| `receita f usa a é inteiro usa b é real` | `Erro sintático na linha N: os parâmetros vêm num só 'usa', separados por vírgula: usa a é inteiro, b é inteiro` |
-| bloco sem `>>` | `Erro sintático na linha N: fim do programa inesperado: falta ... fechar um bloco com '>>'` |
+| `x = 5` | `'=' só compara; a atribuição é feita com recebe (x recebe 5)` |
+| `if`, `while`, `print`, `return`, `true`... | `'if' não existe; use quando c << ... >>` |
+| `a > 0 e b > 0` | `'e' não é operador; para a conjunção use .e.` |
+| `mostre(x)`, `f(x)` | `'(' inesperado: chamadas usam colchetes, como mostre[x]` |
+| `v[1] recebe 2` | `não se atribui a uma chamada; posição de fileira usa @: v@1 recebe ...` |
+| `a < b < c` | `'<' inesperado: comparações não se encadeiam; use a < b .e. b < c` |
+| bloco sem `>>` | `o programa terminou antes do esperado: o bloco aberto com '<<' na linha 3 não foi fechado com '>>'` |
+| `contrario` solto | `'contrario' precisa vir logo depois do bloco de um 'quando'` |
+| `conte i de 1 até 10` | `o 'conte' se escreve: conte i em INÍCIO até FIM << ... >>` |
+| `receita f(x é inteiro)` | `os parâmetros vêm depois de 'usa', sem parênteses` |
+| `receita f dá real usa ...` | `a ordem do cabeçalho é: receita f usa PARÂMETROS dá TIPO exige ... garante ...` |
+| `receita` dentro de bloco | `'receita' só pode ser declarada no nível do arquivo` |
+| `resto é inteiro` | `'resto' é palavra reservada e não pode ser usada como nome` |
 
 ---
 
 ## 3. Regras semânticas (`fase3_semantica.py`)
 
-A análise semântica percorre a árvore sintática em **duas passadas**:
+A análise semântica percorre a árvore uma vez, de cima para baixo, e **anota** cada nó para a geração de código: `ctx.t` (tipo), `ctx.est` (valor estático, se houver), `ctx.sim` (símbolo). Ela não para no primeiro erro: junta todos e os mostra em ordem de linha. Uma expressão que já deu erro recebe o tipo especial `ERRO`, que não gera novos erros (evita erros em cascata).
 
-1. em ordem: tipos com faixa, fichas, constantes globais e a **assinatura** de todas as receitas
-   (por isso uma receita pode ser chamada antes de ser declarada);
-2. em ordem: variáveis globais, sentenças do programa principal e corpos das receitas.
+### Declarações e escopo (`declara`, `procura`, `bloco`)
 
-As tabelas de símbolos são encadeadas (livro, seção 2.7): a global e, acima dela, uma por receita,
-por bloco `<< >>` e por laço `conte`. Toda subexpressão com erro recebe o tipo interno `erro`, que
-se propaga sem gerar novas mensagens. **Todos** os erros semânticos são informados, em ordem de linha.
+- Tudo é declarado antes de ser usado: tipos, fichas, constantes, variáveis e receitas. Uma receita pode chamar a si mesma.
+- Três espaços de nomes: (1) variáveis, constantes e receitas; (2) tipos com faixa e fichas; (3) os campos de cada ficha.
+- Nomes são comparados sem acento e sem maiúscula. Nomes das nativas (`mostre`, `soma_de`...) não podem ser declarados.
+- Uma local não repete outra local nem um parâmetro visível, mas pode esconder uma global. Blocos que não se enxergam podem repetir nomes. A variável do `conte` segue a mesma regra.
+- Tipos com faixa, fichas e receitas só no nível do arquivo (a gramática garante).
 
-### Declarações e escopo
-- S1. Um nome só pode ser usado depois de declarado. Uma variável ou constante **global** só é
-  visível a partir da sua linha (inclusive dentro das receitas escritas depois dela).
-- S2. Nomes de nativas e palavras reservadas não podem ser declarados.
-- S3. No nível do arquivo, variáveis, constantes, receitas, fichas e tipos compartilham um único
-  espaço de nomes: repetir um nome é erro.
-- S4. Num bloco, um nome não pode repetir o de outra local ou parâmetro visível; ele só pode esconder
-  uma variável ou constante global. A variável do `conte` segue a mesma regra.
-- S5. `fixo em` só com tipo básico, e o literal precisa ser do tipo declarado (inteiro aceito em real).
-  Atribuir a uma constante ou à variável do `conte` é erro.
-- S6. `vale` só com tipo básico ou tipo com faixa.
+### Tipos (`compativel`, `e_aritmetica`, `e_igualdade`, `e_relacional`)
 
-### Tipos
-- S7. Fileira `A até B`: A e B inteiros (literais ou constantes inteiras), com A ≤ B; elemento de
-  tipo básico, tipo com faixa ou ficha.
-- S8. Ficha: campos com nomes distintos, de tipo básico, tipo com faixa ou fileira desses tipos.
-- S9. Tipo com faixa: tipo-base inteiro ou real; limites literais ou constantes; num tipo inteiro,
-  limite real é erro; A ≤ B.
-- S10. A única conversão implícita é de inteiro para real.
+| Regra | Exemplo de erro |
+|---|---|
+| A única conversão implícita é de inteiro para real | `um real não vira inteiro sozinho; use inteiro_de[...] ou arredonde[...]` |
+| `/` dá sempre real; `quociente` e `resto` só aceitam inteiros | `'quociente' é só para inteiros; para reais use /` |
+| Não existe concatenação de texto | `não existe concatenação de texto; use mostre["total: ", n]` |
+| Comparação: número com número, texto com texto; lógicos só com `=` e `~=` | `valores lógicos não são ordenados; use = ou ~=` |
+| `.e.`, `.ou.`, `.não.` só com lógicos; condições precisam ser lógicas | `a condição precisa ser lógica (um número não é verdadeiro nem falso)` |
+| Fichas são atribuídas inteiras (mesma ficha); fileiras não | `fileiras não são atribuídas inteiras; copie posição por posição` |
+| Fileiras e fichas não são comparadas nem mostradas inteiras | `'mostre' mostra valores básicos; fileiras e fichas não são mostradas inteiras` |
+| Elementos de fileira: básico, com faixa ou ficha; campos de ficha: básico, com faixa ou fileira deles | `não há ficha dentro de ficha` |
 
-### Atribuição e armazenamento
-- S11. `alvo recebe expr`: o alvo é variável, posição `v@i` ou campo `p:c`, de tipo básico ou com
-  faixa (fileira e ficha não são atribuídas inteiras); o tipo da expressão precisa ser compatível.
-- S12. Valor guardado num tipo com faixa: se for **expressão constante** (literais, constantes e
-  operadores), é verificado na compilação; senão, durante a execução.
-- S13. Índice de fileira: inteiro; índice constante fora da faixa é erro de compilação.
-- S14. `@` só em fileira; `:` só em ficha com o campo existente; seletores só sobre variáveis.
+### Expressões estáticas (conceito do Ada: `estatico`, `calcula`, `potencia`)
 
-### Expressões (item II da especificação)
-- S15. `+ - *`: números (inteiro se ambos inteiros); `/`: números, resultado real;
-  `quociente`, `resto`: inteiros; `^`: números; `-` unário: número.
-- S16. `< <= > >=`: número com número ou texto com texto; `= ~=`: mesmo tipo básico (inteiro com
-  real aceito); nunca fileira ou ficha; lógicos não são ordenados.
-- S17. `.e. .ou. .nao.`: lógicos.
-- S18. Divisão por zero e potência inteira com expoente negativo são verificadas **durante a
-  execução**, mesmo quando o divisor ou o expoente é constante (item II da especificação): um ramo
-  que nunca executa não impede a compilação.
+Uma expressão feita só de literais, constantes (`fixo em`) e operações aritméticas é **calculada na compilação** (`ctx.est`), com as mesmas regras da execução (32 bits, `quociente` truncando em direção a zero).
 
-### Controle
-- S19. A condição de `quando` e `durante` é lógica.
-- S20. Os limites do `conte` são inteiros; o passo `pulando` é diferente de zero.
-- S21. `basta` só dentro de `durante` ou `conte`.
+- São obrigatoriamente estáticos: limites de faixa e de fileira, `fixo em`, `pulando`, `com N casas` (0 a 10) e os valores dos `sendo`.
+- Estouro, divisão por zero, expoente inteiro negativo e potência real inválida numa expressão estática são **erros de compilação**: `estouro de inteiro (calculado na compilação)`.
+- Valor estático fora da faixa do tipo, índice estático fora da fileira e fatia estática fora da fileira também: `valor 13 fora da faixa 1 até 12 do tipo 'Mes'`, `índice 11 fora da faixa 1 até 10 da fileira 'v'`.
+- `vale` e `fixo em` só com tipo básico ou com faixa. O literal `2147483648` só vale logo depois do `-`.
 
-### Receitas e chamadas
-- S22. Parâmetros com nomes distintos; retorno só de tipo básico ou tipo com faixa.
-- S23. `exige`: expressão lógica sobre parâmetros e globais.
-- S24. Receita com `dá` precisa de pelo menos um `devolva` com valor compatível; `devolva` sem valor
-  só em procedimento; `devolva` fora de receita é erro.
-- S25. Chamada: a receita precisa existir; número de argumentos igual ao de parâmetros; cada
-  argumento compatível com o parâmetro; fileira com a mesma faixa e o mesmo elemento; ficha da
-  mesma ficha; argumento por referência (fileira/ficha) precisa ser variável, posição ou campo.
-- S26. Procedimento (sem `dá`) e as nativas `mostre`/`exiba` não podem ser usados em expressão.
-- S27. Nativas: número e tipos dos argumentos verificados (tabela do item III);
-  `com N casas` só em argumentos numéricos de `mostre`/`exiba`, com N de 0 a 10.
+### Atribuição (`alvo`, `pode_alterar`)
 
-### Erros de execução (verificados no programa gerado)
-Índice fora da faixa, valor fora da faixa de um tipo, exigência não atendida (com a linha da
-chamada), divisão por zero, raiz de número negativo, potência inteira com expoente negativo e
-entrada inválida: o programa escreve `Erro de execução na linha N: ...` na saída padrão e termina
-com código 1.
+- Não recebem atribuição: constante, variável do `conte`, parâmetro sem `muda` (nem posição ou campo dele), receita e fatia.
+- Exemplo: `'n' é parâmetro só de leitura; declare-o com muda ou copie para uma local`.
+
+### Controle (`condicional`, `durante`, `conte`, `conforme`, `interrupcao`)
+
+- `conte`: início e fim inteiros; passo estático, diferente de zero. Com limites estáticos, um laço que nunca executa é erro: `este conte nunca executa (10 até 1 com passo 1); para contar para trás use pulando -1`.
+- `conforme`: expressão inteira; cada `sendo` tem valores ou faixas estáticos; faixa vazia, valor repetido e (para expressão de tipo com faixa) valor fora da faixa são erros. Sem `contrario`, os ramos precisam cobrir a faixa inteira do tipo: `conforme não cobre todos os valores; acrescente contrario`.
+- `basta` só dentro de `durante` ou `conte` (dentro de uma receita, só de laço da própria receita).
+
+### Receitas e chamadas (`decl_receita`, `chamada`, `argumento_receita`, `nativa`, `retorno`)
+
+- Número de argumentos igual ao de parâmetros; cada argumento compatível com o tipo do parâmetro (inteiro onde se espera real; tipo com faixa onde se espera o tipo-base e o contrário, com conferência).
+- `muda`: o argumento é variável, posição, campo ou fatia (não constante, variável de `conte` nem parâmetro sem `muda`), e o tipo é **idêntico**.
+- Fileira: o tipo do elemento é idêntico (`fileira de inteiro` não entra onde se espera `fileira de real`). Parâmetro `fileira de T` (sem faixa) aceita qualquer faixa e fatias; com faixa, só a mesma faixa.
+- Fatia `v@(a até b)` só como argumento de nativa ou de parâmetro sem faixa, e nada vem depois dela.
+- Receita com `dá` precisa de pelo menos um `devolva` com valor; procedimento usa `devolva` sozinho e não aparece em expressão. `devolva` fora de receita é erro.
+- `garante` só em receita com `dá`; `devolvido` só dentro do `garante`. `exige` e `garante` são lógicos.
+- Nativas: número e tipo dos argumentos conferidos (`soma_de` de fileira numérica, `tamanho` de fileira ou texto, `com N casas` só em `mostre`/`exiba` e só sobre número).
+
+### Erros de execução (conferidos no programa gerado)
+
+O que não dá para saber na compilação é conferido com o programa rodando. A mensagem sai na saída de erro com a linha, e o programa termina com código 1:
+
+| Verificação | Mensagem |
+|---|---|
+| índice e fatia | `índice 11 fora da faixa 1 até 10 da fileira 'notas'`, `fatia 1 até 120 fora da faixa 1 até 100 da fileira 'dados'` |
+| tipo com faixa | `valor 12.5 fora da faixa 0.0 até 10.0 do tipo 'Nota'` |
+| aritmética | `divisão por zero`, `estouro de inteiro`, `raiz de número negativo`, `expoente inteiro negativo`, `potência real inválida` |
+| contratos | `exigência de 'fatorial' não atendida` (linha da chamada), `garantia de 'g' não atendida` (linha do devolva) |
+| receita | `receita 'media' terminou sem devolva` (linha da chamada) |
+| reduções | `fileira vazia em 'media_de'` |
+| entrada | `entrada acabou`, `entrada inválida: esperado um inteiro` |
+| recursão sem fim | `Erro de execução: pilha esgotada (recursão sem fim ou profunda demais)` |

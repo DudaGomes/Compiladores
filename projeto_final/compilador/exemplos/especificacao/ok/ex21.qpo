@@ -1,0 +1,23 @@
+receita multiplica usa a é inteiro, b é inteiro dá inteiro <<
+    total é inteiro vale 0
+    conte i em 1 até b <<
+        total recebe total + a
+    >>
+    devolva total
+>>
+receita fatorial usa n é inteiro dá inteiro <<
+    quando n <= 1 << devolva 1 >>
+    devolva n * fatorial[n - 1]
+>>
+receita eh_multiplo usa n é inteiro, d é inteiro dá lógico <<
+    quando n resto d = 0 << devolva verdade >>
+    devolva mentira
+>>
+n é inteiro vale pegue_inteiro[]
+mostre[n, " x 3 = ", multiplica[n, 3]]
+mostre[n, "! = ", fatorial[n]]
+quando eh_multiplo[n, 5] .e. n > 0 <<
+    mostre["múltiplo de 5"]
+>> contrario <<
+    mostre["não é múltiplo de 5"]
+>>

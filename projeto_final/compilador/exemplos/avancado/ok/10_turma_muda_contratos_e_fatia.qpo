@@ -1,0 +1,76 @@
+# Avançado: receitas com tipos básicos e derivados,
+# escopo local e global, constantes, muda e contratos.
+
+TAXA é real fixo em 0.10                    # constante global
+chamadas é inteiro vale 0                   # variável global
+tipo Nota é real 0.0 até 10.0
+ficha Aluno <<
+    nome é texto
+    nota é Nota
+>>
+
+# tipo básico: recursão e exigência (pré-condição)
+receita fatorial usa n é inteiro dá inteiro exige n >= 0 .e. n <= 12 garante devolvido >= 1 <<
+    chamadas recebe chamadas + 1            # altera a global
+    quando n <= 1 << devolva 1 >>
+    devolva n * fatorial[n - 1]
+>>
+
+# fileira de qualquer faixa (só leitura) e devolução de tipo com faixa
+receita media_turma usa t é fileira de Aluno dá Nota <<
+    soma é real vale 0.0                    # variável local
+    conte i em primeiro_indice[t] até ultimo_indice[t] <<
+        soma recebe soma + t@i:nota
+    >>
+    devolva soma / tamanho[t]
+>>
+
+# muda: a receita altera a fileira de quem chamou
+receita ordena usa muda t é fileira de Aluno <<
+    conte i em primeiro_indice[t] até ultimo_indice[t] - 1 <<
+        conte j em i + 1 até ultimo_indice[t] <<
+            quando t@j:nota > t@i:nota <<
+                aux é Aluno                 # local dentro do laço
+                aux recebe t@i              # ficha copiada inteira
+                t@i recebe t@j
+                t@j recebe aux
+            >>
+        >>
+    >>
+>>
+
+# ficha por referência (só leitura) e lógico como resultado
+receita aprovado usa a é Aluno, corte é Nota dá lógico <<
+    devolva a:nota >= corte
+>>
+
+# muda com tipos básicos: devolve dois resultados
+receita divide usa a é inteiro, b é inteiro, muda q é inteiro, muda r é inteiro exige b ~= 0 <<
+    q recebe a quociente b
+    r recebe a resto b
+>>
+
+# procedimento sem parâmetros que lê globais
+receita relatorio <<
+    mostre["chamadas de fatorial: ", chamadas, "  taxa: ", TAXA com 2 casas]
+>>
+
+QTD é inteiro fixo em 4
+turma é fileira 1 até QTD de Aluno
+conte i em 1 até QTD <<
+    turma@i:nome recebe pegue_texto[]
+    turma@i:nota recebe pegue_real[]
+>>
+ordena[turma]
+conte i em 1 até QTD <<
+    quando aprovado[turma@i, 7.0] << mostre[turma@i:nome, ": ", turma@i:nota com 1 casa, " aprovado"] >>
+    contrario << mostre[turma@i:nome, ": ", turma@i:nota com 1 casa, " reprovado"] >>
+>>
+mostre["média da turma: ", media_turma[turma] com 2 casas]
+mostre["média dos 2 melhores: ", media_turma[turma@(1 até 2)] com 2 casas]    # fatia
+mostre["6! = ", fatorial[6]]
+q é inteiro
+r é inteiro
+divide[17, 5, q, r]
+mostre["17 = 5 x ", q, " + ", r]
+relatorio[]

@@ -1,1 +1,1 @@
-Erro semântico na linha 3: 'n' já foi declarado neste trecho (linha 2)
+Erro semântico na linha 3: 'n' já foi declarado na linha 2; uma local não pode repetir outra local ou parâmetro visível

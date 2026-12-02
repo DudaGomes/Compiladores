@@ -1,0 +1,7 @@
+v é fileira 1 até 5 de inteiro
+conte i em 1 até 5 <<
+    v@i recebe pegue_inteiro[]
+>>
+conte i em 5 até 1 pulando -1 <<
+    mostre[v@i]
+>>

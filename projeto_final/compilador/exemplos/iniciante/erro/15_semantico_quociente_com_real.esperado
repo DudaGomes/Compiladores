@@ -1,1 +1,1 @@
-Erro semântico na linha 3: 'quociente' exige dois inteiros, mas recebeu real e inteiro
+Erro semântico na linha 3: 'quociente' é só para inteiros; para reais use /

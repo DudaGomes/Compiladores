@@ -1,0 +1,13 @@
+TAM é inteiro fixo em 5
+notas é fileira 1 até TAM de real            # 5 posições, de 1 a 5, todas 0.0
+horas é fileira 0 até 23 de real             # 24 posições, de 0 a 23
+desvio é fileira -3 até 3 de inteiro         # 7 posições, de -3 a 3
+dobro é fileira 1 até TAM * 2 de inteiro     # limite estático: 10 posições
+nomes é fileira 1 até 3 de texto
+notas@1 recebe 9.5
+notas@TAM recebe 7.0
+desvio@-3 recebe 1
+nomes@2 recebe "Bia"
+i é inteiro vale 2
+notas@(i + 1) recebe notas@i * 2
+mostre[soma_de[notas@(1 até 3)]]            # soma só das posições 1 a 3

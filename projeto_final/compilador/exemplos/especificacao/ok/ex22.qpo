@@ -1,0 +1,14 @@
+receita eh_primo usa n é inteiro dá lógico <<
+    quando n < 2 << devolva mentira >>
+    d é inteiro vale 2
+    durante d * d <= n <<
+        quando n resto d = 0 << devolva mentira >>
+        d recebe d + 1
+    >>
+    devolva verdade
+>>
+qtd é inteiro vale 0
+conte i em 1 até 30 <<
+    quando eh_primo[i] << qtd recebe qtd + 1 >>
+>>
+mostre["Primos: ", qtd]

@@ -1,0 +1,12 @@
+pares é inteiro vale 0
+soma_impares é inteiro vale 0
+conte i em 1 até 5 <<
+    x é inteiro vale pegue_inteiro[]
+    quando x resto 2 = 0 <<
+        pares recebe pares + 1
+    >> contrario <<
+        soma_impares recebe soma_impares + x
+    >>
+>>
+mostre["Pares: ", pares]
+mostre["Soma dos ímpares: ", soma_impares]

@@ -1,1 +1,1 @@
-Erro semântico na linha 5: a receita 'avisa' não tem 'dá', então 'devolva' não pode ter valor
+Erro semântico na linha 5: 'avisa' é procedimento (sem dá); use devolva sozinho

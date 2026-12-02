@@ -1,0 +1,9 @@
+receita linha <<
+    mostre["----------"]
+>>
+receita dobro usa n é inteiro dá inteiro <<
+    devolva n * 2
+>>
+linha[]                              # chamada como sentença
+y é inteiro vale dobro[21]           # chamada dentro de expressão: 42
+mostre[dobro[y] + 1]                 # 85

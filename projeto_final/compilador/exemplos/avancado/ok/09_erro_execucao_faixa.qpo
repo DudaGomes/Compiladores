@@ -1,5 +1,5 @@
 # Termina com erro de execução: o valor devolvido sai da faixa do tipo.
-tipo Percentual é inteiro de 0 até 100
+tipo Percentual é inteiro 0 até 100
 
 receita aumenta usa p é Percentual, extra é inteiro dá Percentual <<
     devolva p + extra

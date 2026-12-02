@@ -1,0 +1,9 @@
+tipo Nota é real 0.0 até 10.0
+tipo Mes é inteiro 1 até 12
+n é Nota vale 7.5
+m é Mes                               # começa em 1, o limite inferior
+boletim é fileira 1 até 4 de Nota
+boletim@1 recebe n + 1.0              # 8.5: conferido na execução, dentro da faixa
+m recebe m + 11                       # 12: conferido na execução, dentro da faixa
+# m recebe 12 + 1     erro de compilação: 13 é estático e fica fora de 1 até 12
+# m recebe m + 1      aqui daria erro de execução: 13 fora da faixa de 'Mes'

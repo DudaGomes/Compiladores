@@ -1,5 +1,5 @@
 # Calendário: o tipo Mes só aceita valores de 1 até 12
-tipo Mes é inteiro de 1 até 12
+tipo Mes é inteiro 1 até 12
 inicio é Mes vale 3
 fim é Mes vale 13
 mostre["De ", inicio, " até ", fim]

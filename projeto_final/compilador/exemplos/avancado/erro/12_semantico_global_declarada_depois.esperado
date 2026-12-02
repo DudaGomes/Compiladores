@@ -1,1 +1,1 @@
-Erro semântico na linha 3: 'fator' só é declarada na linha 6; uma receita só enxerga as globais declaradas antes dela
+Erro semântico na linha 3: 'fator' não foi declarado

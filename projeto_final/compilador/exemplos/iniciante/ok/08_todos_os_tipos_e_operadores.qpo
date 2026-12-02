@@ -1,0 +1,41 @@
+# Iniciante: declaração, operação, entrada e saída
+# com todos os tipos (básicos e derivados) e todos os operadores.
+
+# ---- tipos básicos, lidos da entrada
+nome é texto vale pegue_texto[]
+idade é inteiro vale pegue_inteiro[]
+altura é real vale pegue_real[]
+ativo é lógico vale verdade
+peso é real vale 70                         # o inteiro 70 vira 70.0
+LIMITE é inteiro fixo em 3                  # constante
+
+# ---- tipos derivados
+tipo Nota é real 0.0 até 10.0               # tipo com faixa
+notas é fileira 1 até LIMITE de Nota        # fileira (vetor)
+ficha Pessoa <<                             # ficha (registro)
+    nome é texto
+    idade é inteiro
+>>
+p é Pessoa
+p:nome recebe nome
+p:idade recebe idade
+notas@1 recebe pegue_real[]
+notas@2 recebe pegue_real[]
+notas@3 recebe pegue_real[]
+
+# ---- operadores aritméticos (binários e unário)
+mostre["soma: ", idade + 10, "  diferença: ", idade - 10, "  produto: ", idade * 2]
+mostre["divisão: ", idade / 4, "  quociente: ", idade quociente 4, "  resto: ", idade resto 4]
+mostre["potência: ", 2 ^ 10, "  troca de sinal: ", -idade, "  -2 ^ 2 = ", -2 ^ 2]
+mostre["IMC: ", peso / altura ^ 2 com 1 casa]
+
+# ---- operadores relacionais e lógicos
+mostre["maior de idade: ", idade >= 18, "  é 30: ", idade = 30, "  não é 30: ", idade ~= 30]
+mostre["entre 18 e 65: ", idade > 17 .e. idade < 66, "  extremos: ", idade < 18 .ou. idade > 65]
+mostre["inativo: ", .não. ativo, "  nome antes de M: ", nome < "M"]
+
+# ---- saída de fileira e ficha, campo a campo, e nativas
+mostre[p:nome, " tem ", p:idade, " anos e ", tamanho[p:nome], " letras no nome"]
+mostre["notas: ", notas@1, " ", notas@2, " ", notas@3]
+mostre["média: ", media_de[notas] com 1 casa, "  maior: ", maior_de[notas], "  soma: ", soma_de[notas]]
+mostre["raiz da altura: ", raiz[altura] com 3 casas, "  arredondada: ", arredonde[altura], "  absoluto: ", absoluto[-idade]]

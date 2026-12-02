@@ -1,1 +1,1 @@
-Erro sintático na linha 3: chamadas usam colchetes: escreva mostre[...]
+Erro sintático na linha 3: '(' inesperado: chamadas usam colchetes, como mostre[x]

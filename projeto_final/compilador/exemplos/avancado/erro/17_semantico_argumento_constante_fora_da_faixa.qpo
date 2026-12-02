@@ -1,5 +1,5 @@
 # Erro semântico: o argumento constante 15 está fora da faixa do tipo 'Mes'
-tipo Mes é inteiro de 1 até 12
+tipo Mes é inteiro 1 até 12
 
 receita dias usa m é Mes dá inteiro <<
     quando m = 2 << devolva 28 >>

@@ -1,5 +1,5 @@
 # Erro semântico: a fileira do argumento tem faixa 0 até 4, o parâmetro espera 1 até 5
-receita zera usa v é fileira 1 até 5 de inteiro <<
+receita zera usa muda v é fileira 1 até 5 de inteiro <<
     conte i em 1 até 5 <<
         v@i recebe 0
     >>

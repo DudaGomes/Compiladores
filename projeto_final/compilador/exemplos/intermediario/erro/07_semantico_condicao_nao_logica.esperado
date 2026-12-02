@@ -1,1 +1,1 @@
-Erro semântico na linha 3: a condição de 'durante' precisa ser lógica, mas é inteiro
+Erro semântico na linha 3: a condição precisa ser lógica (um número não é verdadeiro nem falso)

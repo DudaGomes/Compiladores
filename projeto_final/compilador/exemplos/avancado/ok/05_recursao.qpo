@@ -1,15 +1,5 @@
-# Recursão (fatorial, fibonacci, mdc), recursão mútua e chamadas feitas
-# antes da declaração das receitas; todas as exigências são atendidas.
-conte i em 0 até 10 <<
-    exiba[fib[i], " "]
->>
-mostre[]
-mostre["10! = ", fatorial[10]]
-mostre["12! = ", fatorial[12]]
-mostre["7 é par? ", eh_par[7], "  10 é par? ", eh_par[10]]
-mostre["mdc(84, 36) = ", mdc[84, 36]]
-mostre["2^10 = ", potencia[2, 10]]
-
+# Recursão (fatorial, fibonacci, par, mdc, potência); cada receita é declarada
+# antes de ser chamada e pode chamar a si mesma; as exigências são atendidas.
 receita fatorial usa n é inteiro dá inteiro exige n >= 0 <<
     quando n <= 1 << devolva 1 >>
     devolva n * fatorial[n - 1]
@@ -20,14 +10,10 @@ receita fib usa n é inteiro dá inteiro exige n >= 0 <<
     devolva fib[n - 1] + fib[n - 2]
 >>
 
-receita eh_par usa n é inteiro dá logico <<
+receita eh_par usa n é inteiro dá logico exige n >= 0 <<
     quando n = 0 << devolva verdade >>
-    devolva eh_impar[n - 1]
->>
-
-receita eh_impar usa n é inteiro dá logico <<
-    quando n = 0 << devolva mentira >>
-    devolva eh_par[n - 1]
+    quando n = 1 << devolva mentira >>
+    devolva eh_par[n - 2]
 >>
 
 receita mdc usa a é inteiro, b é inteiro dá inteiro exige a > 0 .e. b >= 0 <<
@@ -39,3 +25,13 @@ receita potencia usa b é inteiro, e é inteiro dá inteiro exige e >= 0 <<
     quando e = 0 << devolva 1 >>
     devolva b * potencia[b, e - 1]
 >>
+
+conte i em 0 até 10 <<
+    exiba[fib[i], " "]
+>>
+mostre[]
+mostre["10! = ", fatorial[10]]
+mostre["12! = ", fatorial[12]]
+mostre["7 é par? ", eh_par[7], "  10 é par? ", eh_par[10]]
+mostre["mdc(84, 36) = ", mdc[84, 36]]
+mostre["2^10 = ", potencia[2, 10]]

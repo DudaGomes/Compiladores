@@ -1,1 +1,1 @@
-Erro sintático na linha 3: comparações não se encadeiam: escreva, por exemplo, a <= b .e. b <= c
+Erro sintático na linha 3: '<=' inesperado: comparações não se encadeiam; use a < b .e. b < c

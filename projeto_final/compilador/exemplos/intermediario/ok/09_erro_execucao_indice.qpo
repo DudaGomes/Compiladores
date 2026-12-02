@@ -1,0 +1,5 @@
+# Erro de execução: índice calculado fora da faixa da fileira
+v é fileira 1 até 5 de inteiro
+conte i em 1 até 6 <<
+    v@i recebe i * 10
+>>
