@@ -4,6 +4,8 @@ As regras dos tokens estão em gramatica/QuipoLexer.g4; o ANTLR gera o
 analisador (gerado/QuipoLexer.py). Aqui o texto é quebrado em tokens e os
 erros léxicos são procurados. Todos os erros léxicos são informados de uma vez.
 """
+import math
+
 from antlr4 import CommonTokenStream, InputStream
 from gerado.QuipoLexer import QuipoLexer as L
 
@@ -50,12 +52,20 @@ def analisar(texto):
             erros.append((t.line, _erro_de_texto(fluxo, t)))
             linha_ignorada = t.line
         elif t.type == L.INT_LIT and int(t.text) > MAIOR_INTEIRO:
-            erros.append((t.line, f"o número {t.text} não cabe em inteiro "
+            erros.append((t.line, f"o número {_curto(t.text)} não cabe em inteiro "
                                   f"(máximo {MAIOR_INTEIRO})"))
+        elif t.type == L.REAL_LIT and math.isinf(float(t.text)):
+            erros.append((t.line, f"o número {_curto(t.text)} não cabe em real "
+                                  f"(máximo cerca de 1.8e308)"))
     if erros:
         raise ErroCompilacao([f"Erro léxico na linha {n}: {m}" for n, m in erros])
     fluxo.reset()
     return fluxo
+
+
+def _curto(numero):
+    """Número muito longo é abreviado na mensagem (não despeja milhares de dígitos)."""
+    return numero if len(numero) <= 30 else numero[:20] + '...'
 
 
 def _erro_de_texto(fluxo, tok):

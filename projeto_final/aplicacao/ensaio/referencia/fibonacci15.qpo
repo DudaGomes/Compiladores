@@ -1,0 +1,10 @@
+# Solução de controle escrita pela dupla (NÃO é código da LLM): prompt B3
+n é inteiro vale pegue_inteiro[]
+a é inteiro vale 0
+b é inteiro vale 1
+conte i em 1 até n <<
+    mostre[a]
+    prox é inteiro vale a + b
+    a recebe b
+    b recebe prox
+>>

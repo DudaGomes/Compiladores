@@ -6,9 +6,12 @@ Estrutura:  exemplos/<nível>/ok/<nome>.qpo     programa correto
             exemplos/<nível>/erro/<nome>.qpo   programa com erro de compilação
                                  <nome>.esperado  mensagens de erro esperadas
 
-Para um exemplo 'ok': compila (fonte pela entrada padrão), exige código 0,
-executa o programa com <nome>.in e compara a saída com <nome>.esperado.
+Para um exemplo 'ok': compila (fonte pela entrada padrão), exige código 0 e a
+IR LLVM impressa na saída padrão, executa o programa com <nome>.in, compara a
+saída com <nome>.esperado e exige que o programa termine com código 0 (ou 1,
+se o .esperado tem 'Erro de execução': erro de execução esperado).
 Para um exemplo 'erro': compila e exige código 1 e as mensagens esperadas.
+Todo exemplo precisa ter o .esperado; o .in é opcional.
 
 Uso:  python3 testar.py            todos os exemplos
       python3 testar.py iniciante  só um nível
@@ -36,9 +39,14 @@ def testar(fonte, temp):
     nome = os.path.basename(raiz)
     tipo = os.path.basename(os.path.dirname(fonte))          # ok ou erro
     exe = os.path.join(temp, nome)
-    with open(fonte, 'rb') as f:
-        r = subprocess.run([sys.executable, COMPILADOR, '-o', exe], stdin=f,
-                           capture_output=True, text=True, cwd=temp)
+    if not os.path.exists(raiz + '.esperado'):
+        return False, 'falta o arquivo .esperado'
+    try:
+        with open(fonte, 'rb') as f:
+            r = subprocess.run([sys.executable, COMPILADOR, '-o', exe], stdin=f,
+                               capture_output=True, text=True, cwd=temp, timeout=60)
+    except subprocess.TimeoutExpired:
+        return False, 'compilação passou de 60 s'
     esperado = ler(raiz + '.esperado')
     if tipo == 'erro':
         if r.returncode != 1:
@@ -48,16 +56,27 @@ def testar(fonte, temp):
         return True, r.stdout.strip().splitlines()[0]
     if r.returncode != 0:
         return False, 'não compilou:\n  ' + r.stdout.strip()[:500]
-    p = subprocess.run([exe], input=ler(raiz + '.in'), capture_output=True, text=True, timeout=10)
+    if 'define i32 @main(' not in r.stdout:
+        return False, 'compilou, mas não imprimiu a linguagem intermediária (LLVM IR) na saída padrão'
+    try:
+        p = subprocess.run([exe], input=ler(raiz + '.in'), capture_output=True, text=True, timeout=10)
+    except subprocess.TimeoutExpired:
+        return False, 'execução passou de 10 s (laço infinito?)'
     if p.stdout != esperado:
         return False, f'saída diferente:\n  obtido:   {p.stdout!r}\n  esperado: {esperado!r}'
-    return True, ''
+    codigo = 1 if 'Erro de execução' in esperado else 0
+    if p.returncode != codigo:
+        return False, f'código de saída {p.returncode}, esperado {codigo}'
+    return True, ('erro de execução, código 1' if codigo else '')
 
 
 def main():
     filtro = sys.argv[1] if len(sys.argv) > 1 else ''
     fontes = sorted(glob.glob(os.path.join(BASE, 'exemplos', '*', '*', '*.qpo')))
     fontes = [f for f in fontes if filtro in f]
+    if not fontes:
+        print(f'Nenhum exemplo encontrado para o filtro {filtro!r}.')
+        return 1
     falhas = 0
     with tempfile.TemporaryDirectory() as temp:
         for f in fontes:

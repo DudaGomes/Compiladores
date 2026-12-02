@@ -1,0 +1,6 @@
+# Solução de controle escrita pela dupla (NÃO é código da LLM): prompt B1
+soma é real vale 0
+conte i em 1 até 10 <<
+    soma recebe soma + pegue_real[]
+>>
+mostre["Média: ", soma / 10 com 2 casas]

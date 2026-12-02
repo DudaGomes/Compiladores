@@ -1,0 +1,4 @@
+# Frequência: '.nao.' só nega valores lógicos, e 'faltas' é um número
+faltas é inteiro vale 3
+sem_faltas é logico vale .nao. faltas
+mostre[sem_faltas]

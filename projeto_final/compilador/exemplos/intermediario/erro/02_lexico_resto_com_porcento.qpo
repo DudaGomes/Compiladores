@@ -1,4 +1,4 @@
-# conta os números pares lidos
+# conta os pares lidos: o resto foi escrito com '%' (na Quipo é a palavra 'resto')
 pares é inteiro
 durante .nao. acabou[] <<
     n é inteiro vale pegue_inteiro[]

@@ -12,10 +12,14 @@ LLVM IR e gera o executável com o clang.
 
 ```bash
 cd projeto_final/compilador
-./quipo < exemplos/iniciante/ok/01_tipos_basicos.qpo   # compila: imprime a IR e gera ./programa
-./programa                                             # executa
-python3 testar.py                                      # roda todos os exemplos
+./quipo < exemplos/iniciante/ok/01_tipos_basicos.qpo
+./programa
+python3 testar.py
 ```
+
+2ª linha: compila, imprime o LLVM IR e gera `./programa` e `programa.ll`; 3ª: executa o programa
+(este exemplo não lê entrada); 4ª: roda todos os exemplos e confere as saídas. No zsh do macOS, `#` no
+meio da linha não é comentário: cole só os comandos.
 
 | Pasta | Conteúdo |
 |---|---|

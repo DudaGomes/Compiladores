@@ -228,10 +228,14 @@ def rotinas(usados, reducoes, cadeia):
                   'ruim:',
                   *falha(msg("pot", ERRO_EXEC + "potência inteira com expoente negativo" + NL),
                          'i32 %linha'),
-                  'laco:', '  %r = phi i32 [1, %entrada], [%r2, %corpo]',
-                  '  %k = phi i32 [0, %entrada], [%k2, %corpo]',
-                  '  %fim = icmp sge i32 %k, %e', '  br i1 %fim, label %sai, label %corpo',
-                  'corpo:', '  %r2 = mul i32 %r, %b', '  %k2 = add i32 %k, 1', '  br label %laco',
+                  # exponenciação por quadrados: no máximo 31 voltas (o expoente é >= 0)
+                  'laco:', '  %r = phi i32 [1, %entrada], [%r3, %corpo]',
+                  '  %bb = phi i32 [%b, %entrada], [%b2, %corpo]',
+                  '  %ee = phi i32 [%e, %entrada], [%e2, %corpo]',
+                  '  %fim = icmp eq i32 %ee, 0', '  br i1 %fim, label %sai, label %corpo',
+                  'corpo:', '  %bit = and i32 %ee, 1', '  %impar = icmp ne i32 %bit, 0',
+                  '  %r2 = mul i32 %r, %bb', '  %r3 = select i1 %impar, i32 %r2, i32 %r',
+                  '  %b2 = mul i32 %bb, %bb', '  %e2 = lshr i32 %ee, 1', '  br label %laco',
                   'sai:', '  ret i32 %r', '}']
     if 'raiz' in u:
         corpo += ['define private double @__qp_raiz(double %x, i32 %linha) {',

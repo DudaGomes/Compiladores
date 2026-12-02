@@ -3,18 +3,23 @@
 Este documento atende ao item 3.2(a) do enunciado. As regras léxicas e sintáticas estão
 escritas para o ANTLR 4 em `gramatica/QuipoLexer.g4` e `gramatica/QuipoParser.g4`; o ANTLR gera a
 partir delas o analisador léxico e o sintático (pasta `gerado/`). As regras semânticas estão
-implementadas em `fase3_semantica.py`; no código, cada regra aparece como `Regra Sxx`
-(ex.: procure `Regra S20` para achar a verificação do `conte`).
+implementadas em `fase3_semantica.py`; no código, cada regra aparece pelo número `Sxx`, numa
+docstring (`Regra S20`, `Regras S10, S11 e S12`) ou num comentário na linha exata (`# S5`). Para
+achar qualquer uma: `grep -nw S12 fase3_semantica.py`; para listar as docstrings de todas:
+`grep -nE "Regras? S" fase3_semantica.py`.
 
 O código-fonte é normalizado antes da análise: UTF-8 (com ou sem BOM), quebras de linha `\r\n`
 convertidas para `\n` e normalização Unicode NFC.
+
+As referências de seção são ao livro *Compiladores: princípios, técnicas e ferramentas* (Aho, Lam,
+Sethi e Ullman, 2ª ed.).
 
 ---
 
 ## 1. Regras léxicas (`QuipoLexer.g4`)
 
 O analisador léxico escolhe sempre o **lexema mais longo**; entre lexemas de mesmo tamanho, vence a
-regra escrita primeiro. Por isso as palavras reservadas vêm antes de `ID` (`conte` é palavra
+regra escrita primeiro (a mesma resolução de conflitos do Lex, seção 3.5.3). Por isso as palavras reservadas vêm antes de `ID` (`conte` é palavra
 reservada, `contador` é identificador) e `<=` vence `<`.
 
 | Token | Padrão | Exemplos |
@@ -35,8 +40,11 @@ reservada, `contador` é identificador) e `<=` vence `<`.
 |---|---|
 | Símbolo que não pertence à linguagem | `Erro léxico na linha N: símbolo inválido '$'` |
 | Símbolo de outra linguagem (`== != && \|\| ! ~ /\ \/ { } ; := % ..`) | `Erro léxico na linha N: '==' não existe na Quipo: use '=' para comparar` |
-| Texto sem aspas de fechamento ou escape inválido | `Erro léxico na linha N: texto sem aspas de fechamento ou com escape inválido ...` |
-| Inteiro maior que 2147483647 | `Erro léxico na linha N: o número ... não cabe em inteiro` |
+| Texto sem aspas de fechamento (o texto não fecha na mesma linha) | `Erro léxico na linha N: texto sem aspas de fechamento: feche com " na mesma linha` |
+| Escape inválido dentro do texto (ex.: `"a\qb"`) | `Erro léxico na linha N: escape inválido '\q' no texto (escapes aceitos: \n \t \" \\)` |
+| Inteiro maior que 2147483647 | `Erro léxico na linha N: o número ... não cabe em inteiro (máximo 2147483647)` |
+| Real maior que o maior double (~1.8e308) | `Erro léxico na linha N: o número ... não cabe em real (máximo cerca de 1.8e308)` |
+| Arquivo UTF-8 com um byte inválido (ex.: comentário colado em Latin-1) | `Erro léxico na linha N: o arquivo não está em UTF-8 (byte 0xE1)` |
 
 ---
 
@@ -45,7 +53,8 @@ reservada, `contador` é identificador) e `<=` vence `<`.
 Gramática em EBNF (`NL` = quebra de linha). Uma sentença por linha; blocos entre `<<` e `>>`.
 A precedência dos operadores está codificada na escada de regras `expr → ou → e → nao → igualdade →
 relacional → aditiva → mult → unaria → potencia → posfixa → primaria` (da mais fraca para a mais
-forte), como no esquema expressão/termo/fator do livro.
+forte), como no esquema expressão/termo/fator do livro (seções 2.2.6 e 4.1.2), escrito sem recursão
+à esquerda (seção 4.3.3): a repetição `( op x )*` faz o papel da recursão.
 
 ```
 programa    → NL* ( item ( NL+ item )* )? NL* EOF
@@ -89,8 +98,9 @@ primaria    → INT | REAL | TEXTO | 'verdade' | 'mentira' | chamada | ID | '(' 
 
 ### Erros sintáticos
 
-A análise para no **primeiro** erro sintático, informando a linha. Para os erros típicos, a
-mensagem traz a correção:
+A análise para no **primeiro** erro sintático, informando a linha (tratamento de erros sintáticos,
+seção 4.1.3; das estratégias da seção 4.1.4, adotamos parar no primeiro erro, sem recuperação, e dar
+mensagens específicas para os erros mais comuns). Para os erros típicos, a mensagem traz a correção:
 
 | Programa | Mensagem |
 |---|---|
@@ -102,11 +112,28 @@ mensagem traz a correção:
 | `contrario << ... >>` sem `quando` antes | `Erro sintático na linha N: 'contrario' precisa vir logo depois do bloco de um 'quando': quando CONDIÇÃO << ... >> contrario << ... >>` |
 | `quando x > 0 contrario << ... >>` | `Erro sintático na linha N: falta o bloco << ... >> do 'quando' antes do 'contrario'` |
 | `conte i em 1 a 10`, `conte i de 1 até 10`, `conte i = 1 até 10` | `Erro sintático na linha N: o 'conte' se escreve: conte i em INÍCIO até FIM << ... >>` |
-| `receita f(x é inteiro) dá inteiro` | `Erro sintático na linha N: os parâmetros vêm depois de 'usa', sem parênteses: receita f usa a é inteiro, b é inteiro dá TIPO << ... >>` |
+| `receita f(x é inteiro) dá inteiro` | `Erro sintático na linha N: os parâmetros vêm depois de 'usa', sem parênteses: receita f usa NOME é TIPO, NOME é TIPO dá TIPO << ... >>` |
 | `receita f() dá inteiro` | `Erro sintático na linha N: receita sem parâmetros não leva parênteses: escreva receita f << ... >> ou receita f dá TIPO << ... >>` |
 | `receita f dá real usa n é inteiro` | `Erro sintático na linha N: a ordem do cabeçalho é: receita f usa PARÂMETROS dá TIPO exige CONDIÇÃO << ... >> (cada parte é opcional, mas vem nessa ordem)` |
 | `receita f usa a é inteiro usa b é real` | `Erro sintático na linha N: os parâmetros vêm num só 'usa', separados por vírgula: usa a é inteiro, b é inteiro` |
-| bloco sem `>>` | `Erro sintático na linha N: fim do programa inesperado: falta ... fechar um bloco com '>>'` |
+| bloco aberto com `<<` e nunca fechado com `>>` | `Erro sintático na linha N: fim do programa inesperado: o bloco aberto com '<<' na linha M não foi fechado com '>>'` (N = última linha do programa; M = linha do `<<` que ficou aberto; ver `fase2_sintatica.py`, `_fim_inesperado`) |
+| `x é inteiro vale` (sentença que para no meio da linha) | `Erro sintático na linha N: sentença incompleta` (se for a última linha do arquivo, sem quebra de linha no fim: `fim do programa inesperado: a sentença está incompleta`) |
+| `receita`, `ficha` ou `tipo` dentro de `<< >>` | `Erro sintático na linha N: 'receita' só pode ser declarada no nível do arquivo, fora de qualquer << >> (o bloco aberto com '<<' na linha M ainda não foi fechado)` |
+| `x é inteiro 3` | `Erro sintático na linha N: para dar valor inicial use 'vale': escreva x é inteiro vale 3` |
+| `x é inteiro = 5` | `Erro sintático na linha N: o valor inicial usa 'vale', não '=': escreva x é inteiro vale 5` |
+| `x vale 3` | `Erro sintático na linha N: falta o tipo: escreva x é TIPO vale ...` |
+| `v@i+1 recebe 2` | `Erro sintático na linha N: índice calculado vai entre parênteses: escreva v@(i + 1) recebe ...` |
+| `mostre[v@-i]` | `Erro sintático na linha N: nome com sinal no índice vai entre parênteses: escreva v@(-i)` |
+| `x é real vale 1.5e3` | `Erro sintático na linha N: não há notação científica: escreva o número por extenso (1.5e3 → 1500.0)` |
+| `x é real vale 3,14` | `Erro sintático na linha N: o real usa ponto, não vírgula: escreva 3.14` |
+| `quando x <> 3`, `x /= 3`, `x => 3`, `x =< 3` | `Erro sintático na linha N: '<>' não existe na Quipo: use '~='` (e `>=`, `<=`) |
+| `quando x > 0 mostre[x]` | `Erro sintático na linha N: falta '<<' depois da condição: quando CONDIÇÃO << ... >>` |
+| `quando x > 0` e o `<<` na linha de baixo | `Erro sintático na linha N: o '<<' que abre o bloco fica na mesma linha do cabeçalho` |
+| `conte i em 1 até 10 pulando p` / `K é inteiro fixo em A` | `Erro sintático na linha N: o passo do 'pulando' precisa ser um número inteiro escrito direto (ex.: pulando 2)` / `... o valor de 'fixo em' precisa ser um literal (ex.: fixo em 10)` |
+| `v é fileira de 10 real` | `Erro sintático na linha N: a fileira se escreve: fileira INÍCIO até FIM de TIPO` |
+| `fileira 1 até 2 de fileira ...` | `Erro sintático na linha N: não há fileira de fileira: o elemento é tipo básico, tipo com faixa ou ficha` |
+| `verdade = .nao. b` | `Erro sintático na linha N: depois de comparação a negação vai entre parênteses: a = (.nao. b)` |
+| programa aninhado demais (milhares de parênteses) | `Erro sintático: o programa tem aninhamento profundo demais (expressões ou blocos aninhados demais)` |
 
 ---
 
@@ -118,7 +145,7 @@ A análise semântica percorre a árvore sintática em **duas passadas**:
    (por isso uma receita pode ser chamada antes de ser declarada);
 2. em ordem: variáveis globais, sentenças do programa principal e corpos das receitas.
 
-As tabelas de símbolos são encadeadas (livro, seção 2.7): a global e, acima dela, uma por receita,
+As tabelas de símbolos são encadeadas (seção 2.7): a global e, acima dela, uma por receita,
 por bloco `<< >>` e por laço `conte`. Toda subexpressão com erro recebe o tipo interno `erro`, que
 se propaga sem gerar novas mensagens. **Todos** os erros semânticos são informados, em ordem de linha.
 
@@ -131,16 +158,22 @@ se propaga sem gerar novas mensagens. **Todos** os erros semânticos são inform
 - S4. Num bloco, um nome não pode repetir o de outra local ou parâmetro visível; ele só pode esconder
   uma variável ou constante global. A variável do `conte` segue a mesma regra.
 - S5. `fixo em` só com tipo básico, e o literal precisa ser do tipo declarado (inteiro aceito em real).
-  Atribuir a uma constante ou à variável do `conte` é erro.
+  Atribuir a uma constante ou à variável do `conte` é erro. Uma constante cujo literal não combina
+  com o tipo (`PI é real fixo em "3.14"`) passa a ter o tipo `erro`: o erro é informado uma vez, na
+  declaração, e os usos da constante (contas, índices, limites) não geram erros em cascata.
 - S6. `vale` só com tipo básico ou tipo com faixa.
 
 ### Tipos
-- S7. Fileira `A até B`: A e B inteiros (literais ou constantes inteiras), com A ≤ B; elemento de
-  tipo básico, tipo com faixa ou ficha.
+- S7. Fileira `A até B`: A e B inteiros (literais ou constantes inteiras), com A ≤ B e no máximo
+  100.000.000 posições (B − A + 1; limite de implementação, constante `MAIOR_FILEIRA` em
+  `fase3_semantica.py`; acima disso: "fileira grande demais"); elemento de tipo básico, tipo com
+  faixa ou ficha.
 - S8. Ficha: campos com nomes distintos, de tipo básico, tipo com faixa ou fileira desses tipos.
+  Uma ficha não contém a si mesma (`ficha A << prox é A >>` é erro).
 - S9. Tipo com faixa: tipo-base inteiro ou real; limites literais ou constantes; num tipo inteiro,
   limite real é erro; A ≤ B.
-- S10. A única conversão implícita é de inteiro para real.
+- S10. A única conversão implícita é de inteiro para real (verificação de tipos e conversões,
+  seções 6.5 e 6.5.2).
 
 ### Atribuição e armazenamento
 - S11. `alvo recebe expr`: o alvo é variável, posição `v@i` ou campo `p:c`, de tipo básico ou com

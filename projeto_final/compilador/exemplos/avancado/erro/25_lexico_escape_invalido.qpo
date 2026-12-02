@@ -1,0 +1,6 @@
+# Erro léxico: no texto, depois de \ só valem \n \t \" e \\ ('\s' não existe)
+receita cabecalho usa titulo é texto <<
+    mostre["== ", titulo, " ==\s"]
+>>
+
+cabecalho["Relatório"]

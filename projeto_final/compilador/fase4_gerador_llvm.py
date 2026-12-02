@@ -653,7 +653,7 @@ class GeradorLLVM:
             if o in ('quociente', 'resto'):
                 if f.const is None or f.const == 0:
                     self.emitir(f'call void {self.usar("divisor_i32")}(i32 {u}, i32 {op.line})')
-                self.emitir(f'{r} = {"sdiv" if o == "quociente" else "srem"} i32 {v}, {u}')
+                self._divisao_inteira(r, o, v, u, f.const)
                 t = INTEIRO
             elif o == '/' or REAL in (t, tu):
                 a, b = self.converter(v, t, REAL), self.converter(u, tu, REAL)
@@ -668,6 +668,28 @@ class GeradorLLVM:
                 t = INTEIRO
             v = r
         return v
+
+    def _divisao_inteira(self, r, o, v, u, const):
+        """quociente/resto em i32. No LLVM, sdiv/srem de -2147483648 por -1 é
+        indefinido (no x86_64 derruba o programa): com divisor -1 o quociente é
+        0 - v (o estouro dá a volta) e o resto é 0, como na dobra da fase 3."""
+        instr = 'sdiv' if o == 'quociente' else 'srem'
+        if const == -1:
+            self.emitir(f'{r} = sub i32 0, {v}' if o == 'quociente' else f'{r} = add i32 0, 0')
+            return
+        if const is not None:                    # constante diferente de 0 e de -1
+            self.emitir(f'{r} = {instr} i32 {v}, {u}')
+            return
+        menos1, d, q = self.temp(), self.temp(), self.temp()
+        self.emitir(f'{menos1} = icmp eq i32 {u}, -1')
+        self.emitir(f'{d} = select i1 {menos1}, i32 1, i32 {u}')
+        self.emitir(f'{q} = {instr} i32 {v}, {d}')
+        if o == 'quociente':
+            n = self.temp()
+            self.emitir(f'{n} = sub i32 0, {v}')
+            self.emitir(f'{r} = select i1 {menos1}, i32 {n}, i32 {q}')
+        else:
+            self.emitir(f'{r} = select i1 {menos1}, i32 0, i32 {q}')
 
     def x_Unaria(self, ctx):
         if ctx.MENOS() is None:

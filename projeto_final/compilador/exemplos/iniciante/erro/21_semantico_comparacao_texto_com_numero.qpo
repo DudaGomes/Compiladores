@@ -1,0 +1,4 @@
+# Comparação: '<' não compara texto com número
+idade é inteiro vale pegue_inteiro[]
+maior é logico vale "18" < idade
+mostre["Maior? ", maior]

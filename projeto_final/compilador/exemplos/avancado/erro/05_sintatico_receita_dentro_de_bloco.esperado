@@ -1,1 +1,1 @@
-Erro sintático na linha 4: 'receita' só pode ser declarada no nível do arquivo, fora de qualquer << >>
+Erro sintático na linha 4: 'receita' só pode ser declarada no nível do arquivo, fora de qualquer << >> (o bloco aberto com '<<' na linha 2 ainda não foi fechado)

@@ -16,6 +16,7 @@ Código de retorno: 0 sucesso, 1 erro de compilação, 2 erro interno.
              (tokens)        (árvore)           (árvore anotada)   (LLVM IR)              (executável)
 """
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -23,6 +24,11 @@ import threading
 import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # antlr4/ embutido
+if hasattr(sys, 'set_int_max_str_digits'):      # Python 3.11+: int() de literais com
+    sys.set_int_max_str_digits(0)               # milhares de dígitos (o léxico os rejeita)
+
+# Sequências UTF-8 de mais de um byte: se existem, o arquivo é UTF-8 com um byte ruim.
+UTF8_MULTIBYTE = re.compile(rb'[\xc2-\xdf][\x80-\xbf]|[\xe0-\xef][\x80-\xbf]{2}|[\xf0-\xf4][\x80-\xbf]{3}')
 
 import fase1_lexica                                    # noqa: E402
 import fase2_sintatica                                 # noqa: E402
@@ -49,8 +55,12 @@ def ler_fonte():
     else:
         try:
             texto = dados.decode('utf-8-sig')
-        except UnicodeDecodeError:
-            texto = dados.decode('latin-1')
+        except UnicodeDecodeError as e:
+            if UTF8_MULTIBYTE.search(dados):            # UTF-8 com um byte inválido
+                linha = dados[:e.start].count(b'\n') + 1
+                raise ErroCompilacao([f"Erro léxico na linha {linha}: o arquivo não está em "
+                                      f"UTF-8 (byte 0x{dados[e.start]:02X})"])
+            texto = dados.decode('latin-1')             # arquivo todo em Latin-1
     texto = texto.replace('\r\n', '\n').replace('\r', '\n')
     return unicodedata.normalize('NFC', texto)
 
@@ -113,6 +123,11 @@ def main():
     except ErroCompilacao as e:
         for m in e.mensagens:
             print(m)
+        apagar_saidas_antigas(nome)
+        return 1
+    except RecursionError:                             # nem a pilha de 512 MB bastou
+        print("Erro sintático: o programa tem aninhamento profundo demais "
+              "(expressões ou blocos aninhados demais)")
         apagar_saidas_antigas(nome)
         return 1
     except Exception as e:                             # falha do próprio compilador

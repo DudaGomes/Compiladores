@@ -612,7 +612,7 @@ Por isso, depois de corrigir um erro podem aparecer outros.
 | `sentença incompleta: para chamar uma receita escreva continue[...]` | uma palavra solta na linha: `continue` não existe, e chamada sempre tem `[ ]` |
 | `símbolo inesperado '+'` | em geral `x += 1`, `x++`, `v@i+1 recebe ...` ou expressão em limite, constante ou `pulando` |
 | `o 'conte' se escreve: conte i em INÍCIO até FIM << ... >>` | `em` (não `de`, `=`, `a`) e `até` |
-| `os parâmetros vêm depois de 'usa', sem parênteses: receita f usa a é inteiro, b é inteiro dá TIPO << ... >>` | `receita f usa n é inteiro dá inteiro <<` |
+| `os parâmetros vêm depois de 'usa', sem parênteses: receita f usa NOME é TIPO, NOME é TIPO dá TIPO << ... >>` | `receita f usa n é inteiro dá inteiro <<` |
 | `receita sem parâmetros não leva parênteses: escreva receita f << ... >> ou receita f dá TIPO << ... >>` | tire o `()` |
 | `os parâmetros vêm num só 'usa', separados por vírgula: usa a é inteiro, b é inteiro` | um `usa` só |
 | `'contrario' precisa vir logo depois do bloco de um 'quando': quando CONDIÇÃO << ... >> contrario << ... >>` | nada entre o `>>` do `quando` e o `contrario` |
@@ -625,7 +625,7 @@ Por isso, depois de corrigir um erro podem aparecer outros.
 | `'x' é usado antes de ser declarado (linha 2)` | mova a declaração para cima do primeiro uso |
 | `'s' não é uma fileira (é texto)` | texto não tem índice |
 | `'K' é uma constante e não pode receber valor` | use uma variável (`vale`) se o valor muda |
-| `'true' não foi declarado` | `verdade` / `mentira` |
+| `'true' não foi declarado: na Quipo use 'verdade'` | `verdade` / `mentira` |
 | `a receita 'len' não foi declarada` | use a nativa certa (`tamanho`, `comprimento`, ...) |
 | `'+' exige números, mas recebeu texto e inteiro` | não há concatenação: `mostre["a", n]` |
 | `'quociente' exige dois inteiros, mas recebeu real e inteiro` | use `/` com reais ou converta com `inteiro_de` |

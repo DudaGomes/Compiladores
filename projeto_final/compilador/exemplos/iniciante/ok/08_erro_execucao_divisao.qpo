@@ -1,0 +1,5 @@
+# Termina com erro de execução: divisão inteira por zero (o 0 só é conhecido na execução)
+total é inteiro vale pegue_inteiro[]
+pessoas é inteiro vale pegue_inteiro[]
+mostre["Cada um recebe ", total quociente pessoas]
+mostre["não chega aqui"]

@@ -31,6 +31,18 @@ NATIVAS = {
 REDUCOES = ('soma_de', 'produto_de', 'maior_de', 'menor_de', 'media_de')
 ARTIGO = {'receita': 'uma receita', 'ficha': 'uma ficha', 'tipo': 'um tipo'}
 
+# Nomes de outras linguagens: dica dada só quando o nome NÃO foi declarado
+# (assim 'media' ou 'soma' continuam livres para serem nomes de variável).
+DICA_VALOR = {'true': 'verdade', 'false': 'mentira', 'verdadeiro': 'verdade',
+              'falso': 'mentira'}
+DICA_TIPO = {'int': 'inteiro', 'float': 'real', 'double': 'real', 'string': 'texto',
+             'str': 'texto', 'bool': 'logico', 'boolean': 'logico'}
+DICA_CHAMADA = {'print': 'mostre', 'escreva': 'mostre', 'printf': 'mostre',
+                'leia': 'pegue_inteiro', 'input': 'pegue_texto', 'media': 'media_de',
+                'soma': 'soma_de', 'maior': 'maior_de', 'menor': 'menor_de',
+                'produto': 'produto_de', 'sum': 'soma_de', 'max': 'maior_de',
+                'min': 'menor_de'}
+
 
 class AnalisadorSemantico:
     def __init__(self):
@@ -42,6 +54,7 @@ class AnalisadorSemantico:
         self.devolvas = 0                      # 'devolva' encontrados na receita atual
         self.lacos = 0                         # profundidade de laços (para 'basta')
         self.globais_futuras = {}              # nome -> linha (mensagens mais claras)
+        self.itens_arquivo = {}                # nome -> (linha, categoria) dos itens do arquivo
 
     # =================================================================== programa
     def analisar(self, arvore):
@@ -51,6 +64,7 @@ class AnalisadorSemantico:
             d = item.sentenca() and item.sentenca().declaracao()
             if d:
                 self.globais_futuras.setdefault(d.ID().getText(), d.start.line)
+            self.registrar_item(item, d)
         for i, item in enumerate(itens, 1):                  # 1ª passada
             self.ordem_atual = i
             if item.declTipo():
@@ -69,6 +83,22 @@ class AnalisadorSemantico:
                 self.sentenca(item.sentenca(), ordem=i)
         self.erros.sort(key=lambda e: e[0])
         return self.erros
+
+    def registrar_item(self, item, d):
+        """Guarda nome, linha e categoria de cada item do arquivo. Serve só para
+        mensagens: dizer 'só é declarado na linha N' quando o uso vem antes."""
+        for decl, cat in ((item.declTipo(), 'tipo'), (item.declFicha(), 'ficha'),
+                          (item.declReceita(), 'receita')):
+            if decl:
+                self.itens_arquivo.setdefault(decl.ID().getText(), (decl.start.line, cat))
+        if d:
+            cat = 'const' if d.FIXO() else 'var'
+            self.itens_arquivo.setdefault(d.ID().getText(), (d.start.line, cat))
+
+    def declarado_depois(self, tok, categorias):
+        """Linha em que 'tok' é declarado mais abaixo no arquivo (ou None)."""
+        linha, cat = self.itens_arquivo.get(tok.text, (0, None))
+        return linha if cat in categorias and linha > tok.line else None
 
     @staticmethod
     def _eh_constante(item):
@@ -140,7 +170,8 @@ class AnalisadorSemantico:
                 return (f"'{nome}' só é declarada na linha {linha}; uma receita só enxerga as "
                         f"globais declaradas antes dela")
             return f"'{nome}' é usado antes de ser declarado (linha {linha})"
-        return f"'{nome}' não foi declarado"
+        dica = DICA_VALOR.get(nome.lower())
+        return f"'{nome}' não foi declarado" + (f": na Quipo use '{dica}'" if dica else "")
 
     def usar_nome(self, tok):
         """Uso de um nome como valor numa expressão (precisa ser variável ou constante)."""
@@ -170,9 +201,13 @@ class AnalisadorSemantico:
         """Nome de uma ficha ou de um tipo com faixa usado como tipo."""
         s = self.buscar(tok.text)
         if s is None or s.categoria not in ('ficha', 'tipo'):
-            g = self.global_.tabela.get(tok.text)
-            if s is None and g is not None and g.categoria in ('ficha', 'tipo'):
-                self.erro(tok, f"o tipo '{tok.text}' é usado antes de ser declarado")
+            linha = self.declarado_depois(tok, ('ficha', 'tipo')) if s is None else None
+            dica = DICA_TIPO.get(tok.text.lower())
+            if linha is not None:
+                self.erro(tok, f"o tipo '{tok.text}' só é declarado na linha {linha} "
+                               f"(fichas e tipos com faixa precisam vir antes do uso)")
+            elif dica:
+                self.erro(tok, f"tipo '{tok.text}' não declarado: na Quipo use '{dica}'")
             else:
                 self.erro(tok, f"tipo '{tok.text}' não declarado")
             return ERRO
@@ -213,14 +248,23 @@ class AnalisadorSemantico:
             tok = ctx.ID().getSymbol()
             s = self.buscar(tok.text)
             if s is None or s.categoria != 'const':
-                self.erro(tok, f"o limite '{tok.text}' precisa ser uma constante "
-                               f"declarada com 'fixo em'")
+                self.erro(tok, self.limite_nao_constante(tok, s, "declarada com 'fixo em'"))
+                return None
+            if s.tipo is ERRO:                   # o erro da constante já foi informado
                 return None
             if s.tipo is not INTEIRO:
                 self.erro(tok, f"o limite '{tok.text}' precisa ser uma constante inteira")
                 return None
             return s.valor
         return (-1 if ctx.MENOS() else 1) * int(ctx.INT_LIT().getText())
+
+    def limite_nao_constante(self, tok, s, exigencia):
+        """Mensagem para um limite que não é constante (ou cuja constante vem depois)."""
+        linha = self.declarado_depois(tok, ('const',)) if s is None else None
+        if linha is not None:
+            return (f"a constante '{tok.text}' só é declarada na linha {linha}; o limite "
+                    f"precisa ser uma constante 'fixo em' declarada antes")
+        return f"o limite '{tok.text}' precisa ser uma constante {exigencia}"
 
     def decl_tipo(self, ctx, ordem):
         """Regra S9: tipo Nome é inteiro|real de A até B."""
@@ -237,9 +281,11 @@ class AnalisadorSemantico:
         """Limite literal ou constante; num tipo real, limite inteiro vira real."""
         if ctx.ID():
             s = self.buscar(ctx.ID().getText())
+            if s is not None and s.categoria == 'const' and s.tipo is ERRO:
+                return None                      # o erro da constante já foi informado
             if s is None or s.categoria != 'const' or not T.numerico(s.tipo):
-                self.erro(ctx.start, f"o limite '{ctx.ID().getText()}' precisa ser uma "
-                                     f"constante numérica declarada com 'fixo em'")
+                self.erro(ctx.start, self.limite_nao_constante(
+                    ctx.ID().getSymbol(), s, "numérica declarada com 'fixo em'"))
                 return None
             if base is INTEIRO and s.tipo is REAL:
                 self.erro(ctx.start, "um tipo inteiro não aceita limite real")
@@ -260,7 +306,12 @@ class AnalisadorSemantico:
         ficha = T.Ficha(tok.text)
         for c in ctx.campo():
             ct = c.ID().getSymbol()
-            t = self.tipo(c.tipo()) or ERRO
+            if self.contem_a_si_mesma(c.tipo(), tok.text):
+                self.erro(ct, f"uma ficha não pode conter a si mesma (campo '{ct.text}' "
+                              f"é do tipo '{tok.text}')")
+                t = ERRO
+            else:
+                t = self.tipo(c.tipo()) or ERRO
             if isinstance(t, T.Ficha):
                 self.erro(ct, "uma ficha não pode ter campo do tipo ficha")
                 t = ERRO
@@ -277,6 +328,12 @@ class AnalisadorSemantico:
         self.declarar(Simbolo(tok.text, 'ficha', ficha, tok.line, ordem), tok)
         ctx.ficha = ficha
 
+    @staticmethod
+    def contem_a_si_mesma(tipo_ctx, nome_ficha):
+        """Regra S8: o campo é da própria ficha (ou fileira dela)?"""
+        nomeado = tipo_ctx.ID() or (tipo_ctx.FILEIRA() and tipo_ctx.tipoElem().ID())
+        return bool(nomeado) and nomeado.getText() == nome_ficha
+
     # ===================================================== declaração (I e V)
     def declaracao(self, ctx, ordem=None):
         """Regras S5 e S6: 'nome é T', 'nome é T vale expr' ou 'nome é T fixo em literal'."""
@@ -289,6 +346,7 @@ class AnalisadorSemantico:
                 t = ERRO
             elif t is not ERRO and not T.atribuivel(t, lt):
                 self.erro(ctx.literal().start, f"a constante '{tok.text}' é {t}, mas o valor é {lt}")
+                t, valor = ERRO, None        # tipo de erro: sem cascata e sem contas com o valor
             if t is REAL and isinstance(valor, int):
                 valor = float(valor)
             simb = Simbolo(tok.text, 'const', t, tok.line, ordem or 0, valor)
@@ -433,7 +491,7 @@ class AnalisadorSemantico:
         if t is ERRO:
             return
         if not t.escalar:
-            self.erro(tok, f"não é possível atribuir a '{alvo.getText()}' inteiro ({t}); "
+            self.erro(tok, f"não é possível atribuir de uma vez a '{alvo.getText()}', que é {t}; "
                            f"atribua elemento a elemento ou campo a campo")
             return
         alvo.tipo = t
@@ -587,7 +645,9 @@ class AnalisadorSemantico:
             s = self.buscar(nome)
             ctx.simbolo = s
             if s is None:
-                self.erro(tok, f"a receita '{nome}' não foi declarada")
+                dica = DICA_CHAMADA.get(nome.lower())
+                self.erro(tok, f"a receita '{nome}' não foi declarada"
+                               + (f": a nativa da Quipo é {dica}[...]" if dica else ""))
                 t = ERRO
             elif s.categoria != 'receita':
                 if isinstance(s.tipo, T.Fileira):

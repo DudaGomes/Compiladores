@@ -1,8 +1,39 @@
-Saídas reais dos comandos de demonstração (roteiro_etapa2.md, seção 3)
-Gerado em 01/12/2026 19:49 com Python 3.14.6 e Apple clang version 21.0.0 (clang-2100.1.1.101)
-D=/tmp/quipo_demo; pasta: projeto_final/compilador
+Saídas reais da demonstração (compilador/demo.sh; os mesmos comandos da seção 3 do roteiro)
+Gerado em 01/12/2026 22:28 com Python 3.14.6 e Apple clang version 21.0.0 (clang-2100.1.1.101)
+Pasta: projeto_final/compilador. Os arquivos temporários ficam em /tmp/quipo_demo_sh (apagada no fim).
+Na seção 3 do roteiro, feita à mão, a pasta é D=/tmp/quipo_demo; as saídas são as mesmas.
 
-===== D1. Iniciante, correto
+===================================================================== ./demo.sh 0
+
+ D0. Conferência do ambiente e lista de passos 
+
+$ python3 --version
+Python 3.14.6
+código: 0
+
+$ clang --version | head -1
+Apple clang version 21.0.0 (clang-2100.1.1.101)
+código: 0
+
+Passos:
+  ./demo.sh 1   Iniciante, correto: fileiras e reduções, com entrada e saída (item d)
+  ./demo.sh 2   Intermediário, correto: quando encadeado dentro de conte (item e)
+  ./demo.sh 3   Avançado, correto: fileira e ficha passadas por referência (item f)
+  ./demo.sh 4   LLVM IR impressa pelo compilador para um programa pequeno (itens b e c.III)
+  ./demo.sh 5   Curto-circuito do .e. na IR (item b, opcional)
+  ./demo.sh 6   O erro vai para a SAÍDA PADRÃO (item c.II)
+  ./demo.sh 7   Erro léxico (item d)
+  ./demo.sh 8   Erro sintático (item e)
+  ./demo.sh 9   Erro semântico (item f)
+  ./demo.sh 10  Vários erros semânticos de uma vez, sem cascata (item f)
+  ./demo.sh 11  Erros de execução: exige e tipo com faixa (item f)
+  ./demo.sh 12  Todos os exemplos: python3 testar.py (fechamento)
+  ./demo.sh 13  Extra: programa pedido na hora (quadrados de 1 a 10)
+
+===================================================================== yes '' | ./demo.sh   (passos 1 a 12)
+
+ D1. Iniciante, correto: fileiras e reduções, com entrada e saída (item d) 
+
 $ cat exemplos/iniciante/ok/04_fileiras_e_reducoes.qpo
 # Vendas da semana: fileiras com faixa de índices e reduções prontas
 # (soma_de, produto_de, maior_de, menor_de, media_de, tamanho,
@@ -54,10 +85,14 @@ meta é fileira 1 até 2 de logico
 meta@2 recebe vendas@1 > 10
 mostre[meta@1, " ", meta@2]
 
-$ ./quipo -o $D/vendas < exemplos/iniciante/ok/04_fileiras_e_reducoes.qpo > /dev/null; echo "código: $?"
+$ ./quipo -o /tmp/quipo_demo_sh/vendas < exemplos/iniciante/ok/04_fileiras_e_reducoes.qpo > /dev/null
 código: 0
 
-$ $D/vendas < exemplos/iniciante/ok/04_fileiras_e_reducoes.in
+$ cat exemplos/iniciante/ok/04_fileiras_e_reducoes.in
+12 8 15 3
+9 20 6
+
+$ /tmp/quipo_demo_sh/vendas < exemplos/iniciante/ok/04_fileiras_e_reducoes.in
 Total vendido: 73
 Produto das vendas: 4665600
 Maior: 20  Menor: 3
@@ -71,8 +106,14 @@ Faixa: -3 até 3 (7 posições)
 Fator acumulado: 0.66
 seg||qua
 mentira verdade
+código: 0
 
-===== D2. Intermediário, correto
+  >> compilou com código 0; o executável leu a entrada padrão e imprimiu os resultados
+
+---- Enter para continuar (próximo: D2) ----
+
+ D2. Intermediário, correto: quando encadeado dentro de conte (item e) 
+
 $ cat exemplos/intermediario/ok/02_situacao_alunos.qpo
 # classifica alunos pela frequência e pela nota (quando encadeado e aninhado)
 n é inteiro vale pegue_inteiro[]
@@ -102,18 +143,22 @@ conte k em 1 até n <<
 >>
 mostre["Aprovados: ", aprovados, " de ", n]
 
-$ ./quipo -o $D/alunos < exemplos/intermediario/ok/02_situacao_alunos.qpo > /dev/null; echo "código: $?"
+$ ./quipo -o /tmp/quipo_demo_sh/alunos < exemplos/intermediario/ok/02_situacao_alunos.qpo > /dev/null
 código: 0
 
-$ $D/alunos < exemplos/intermediario/ok/02_situacao_alunos.in
+$ /tmp/quipo_demo_sh/alunos < exemplos/intermediario/ok/02_situacao_alunos.in
 1. Ana (9.8, 90%): aprovado com louvor
 2. Bruno (7.0, 80%): aprovado
 3. Carla (5.5, 100%): recuperação
 4. Davi (8.0, 60%): reprovado por falta
 5. Eva (3.0, 95%): reprovado
 Aprovados: 2 de 5
+código: 0
 
-===== D3. Avançado, correto
+---- Enter para continuar (próximo: D3) ----
+
+ D3. Avançado, correto: fileira e ficha passadas por referência (item f) 
+
 $ cat exemplos/avancado/ok/03_fileira_e_ficha_por_referencia.qpo
 # Fileiras e fichas passam por referência: a receita altera o argumento.
 # 'resume' devolve vários resultados preenchendo a ficha recebida.
@@ -167,40 +212,372 @@ mostra_fileira[dados]
 resume[dados, res]
 mostre["soma depois de dobrar: ", res:soma, " (confere: ", soma_de[dados], ")"]
 
-$ ./quipo -o $D/resumo < exemplos/avancado/ok/03_fileira_e_ficha_por_referencia.qpo > /dev/null; echo "código: $?"
+$ ./quipo -o /tmp/quipo_demo_sh/resumo < exemplos/avancado/ok/03_fileira_e_ficha_por_referencia.qpo > /dev/null
 código: 0
 
-$ $D/resumo < exemplos/avancado/ok/03_fileira_e_ficha_por_referencia.in
+$ /tmp/quipo_demo_sh/resumo < exemplos/avancado/ok/03_fileira_e_ficha_por_referencia.in
 4, -2, 9, 0, 7
 menor -2, maior 9, soma 18
 8, -4, 18, 0, 14
 soma depois de dobrar: 36 (confere: 36)
+código: 0
 
-$ grep -n "type {\|^define" $D/resumo.ll
+$ grep -n 'type {\|^define' /tmp/quipo_demo_sh/resumo.ll | grep -v __qp_
 3:%ficha.Resumo.0 = type { i32, i32, i32 }
 8:define i32 @main() {
 47:define void @r.le_valores.1(ptr %a.0.v) {
 80:define void @r.dobra_todos.2(ptr %a.0.v) {
 117:define void @r.resume.3(ptr %a.0.v, ptr %a.1.r) {
 198:define void @r.mostra_fileira.4(ptr %a.0.v) {
-254:define private void @__qp_escreve_i32(i32 %v) {
-258:define private void @__qp_escreve_txt(ptr %v) {
-262:define private void @__qp_nova_linha() {
-268:define private i1 @__qp_fim_numero() {
-286:define private void @__qp_entrada_invalida(i32 %linha) {
-291:define private i32 @__qp_pegue_i32(i32 %linha) {
-318:define private i32 @__qp_indice(i32 %i, i32 %lo, i32 %hi, i32 %linha, ptr %nome) {
-331:define private i32 @__qp_soma_de_i32(ptr %v, i32 %n) {
 
-===== D4. IR completa do media.qpo
-$ cat $D/media.qpo
+  >> @r.le_valores.1(ptr %a.0.v): a fileira chega como ponteiro (por referência)
+
+---- Enter para continuar (próximo: D4) ----
+
+ D4. LLVM IR impressa pelo compilador para um programa pequeno (itens b e c.III) 
+
+$ cat /tmp/quipo_demo_sh/media.qpo
 soma é real vale 0
 conte i em 1 até 10 <<
     soma recebe soma + pegue_real[]
 >>
 mostre["Média: ", soma / 10]
 
-$ ./quipo -o $D/media < $D/media.qpo
+$ ./quipo -o /tmp/quipo_demo_sh/media < /tmp/quipo_demo_sh/media.qpo | head -45
+; Programa Quipo traduzido para LLVM IR
+
+@g.soma.1 = global double zeroinitializer
+
+define i32 @main() {
+entrada:
+  %v.i.2 = alloca i32
+  %v.i_fim.3 = alloca i32
+  store double 0x0000000000000000, ptr @g.soma.1
+  store double 0x0000000000000000, ptr @g.soma.1
+  store i32 1, ptr %v.i.2
+  store i32 10, ptr %v.i_fim.3
+  br label %conte.cond.4
+conte.cond.4:
+  %t8 = load i32, ptr %v.i.2
+  %t9 = load i32, ptr %v.i_fim.3
+  %t10 = icmp sle i32 %t8, %t9
+  br i1 %t10, label %conte.corpo.5, label %conte.fim.7
+conte.corpo.5:
+  %t11 = load double, ptr @g.soma.1
+  %t12 = call double @__qp_pegue_f64(i32 3)
+  %t13 = fadd double %t11, %t12
+  store double %t13, ptr @g.soma.1
+  br label %conte.prox.6
+conte.prox.6:
+  %t14 = load i32, ptr %v.i.2
+  %t15 = sext i32 %t14 to i64
+  %t16 = add i64 %t15, 1
+  %t17 = load i32, ptr %v.i_fim.3
+  %t18 = sext i32 %t17 to i64
+  %t19 = icmp sle i64 %t16, %t18
+  %t20 = trunc i64 %t16 to i32
+  store i32 %t20, ptr %v.i.2
+  br i1 %t19, label %conte.corpo.5, label %conte.fim.7
+conte.fim.7:
+  %t21 = load double, ptr @g.soma.1
+  %t22 = fdiv double %t21, 0x4024000000000000
+  call void @__qp_escreve_txt(ptr @.txt.0)
+  call void @__qp_escreve_f64(double %t22, i32 2)
+  call void @__qp_nova_linha()
+  ret i32 0
+}
+
+; ---------- ambiente de execução da Quipo ----------
+@.msg.f = private unnamed_addr constant [5 x i8] c"%.*f\00"
+
+$ echo 1 2 3 4 5 6 7 8 9 10 | /tmp/quipo_demo_sh/media
+Média: 5.50
+
+$ ls /tmp/quipo_demo_sh/media*
+/tmp/quipo_demo_sh/media
+/tmp/quipo_demo_sh/media.ll
+/tmp/quipo_demo_sh/media.qpo
+
+  >> @g.soma.1 = global (estática); %v.i.2 = alloca (pilha); rótulos conte.cond/corpo/prox/fim
+
+  >> a IR completa também fica gravada em media.ll
+
+---- Enter para continuar (próximo: D5) ----
+
+ D5. Curto-circuito do .e. na IR (item b, opcional) 
+
+$ cat /tmp/quipo_demo_sh/curto.qpo
+x é inteiro vale 5
+quando x > 0 .e. x < 10 << mostre["entre 1 e 9"] >>
+
+$ ./quipo -o /tmp/quipo_demo_sh/curto < /tmp/quipo_demo_sh/curto.qpo | sed -n '/define i32 @main/,/^}/p'
+define i32 @main() {
+entrada:
+  %v.logico.3 = alloca i1
+  store i32 0, ptr @g.x.1
+  store i32 5, ptr @g.x.1
+  %t5 = load i32, ptr @g.x.1
+  %t6 = icmp sgt i32 %t5, 0
+  store i1 %t6, ptr %v.logico.3
+  br i1 %t6, label %logico.prox.7, label %logico.fim.4
+logico.prox.7:
+  %t8 = load i32, ptr @g.x.1
+  %t9 = icmp slt i32 %t8, 10
+  store i1 %t9, ptr %v.logico.3
+  br label %logico.fim.4
+logico.fim.4:
+  %t10 = load i1, ptr %v.logico.3
+  br i1 %t10, label %entao.11, label %fim_quando.2
+entao.11:
+  call void @__qp_escreve_txt(ptr @.txt.0)
+  call void @__qp_nova_linha()
+  br label %fim_quando.2
+fim_quando.2:
+  ret i32 0
+}
+
+  >> br i1 ... label %logico.prox, label %logico.fim: se x > 0 for falso, não calcula x < 10
+
+---- Enter para continuar (próximo: D6) ----
+
+ D6. O erro vai para a SAÍDA PADRÃO (item c.II) 
+
+$ ./quipo < exemplos/iniciante/erro/05_sintatico_atribuicao_com_igual.qpo 2> /dev/null
+Erro sintático na linha 4: para atribuir use 'recebe' (o '=' só compara)
+código: 1
+
+$ ./quipo < exemplos/iniciante/erro/05_sintatico_atribuicao_com_igual.qpo > /dev/null
+código: 1
+
+  >> com 2> /dev/null a mensagem aparece; com > /dev/null ela some: foi para a saída padrão
+
+---- Enter para continuar (próximo: D7) ----
+
+ D7. Erro léxico (item d) 
+
+$ cat -n exemplos/iniciante/erro/04_lexico_igual_duplo.qpo
+     1	# Controle de maioridade: a comparação usa '=', não '=='
+     2	idade é inteiro vale pegue_inteiro[]
+     3	maior é logico vale idade == 18
+     4	mostre["Tem 18 anos? ", maior]
+
+$ ./quipo < exemplos/iniciante/erro/04_lexico_igual_duplo.qpo
+Erro léxico na linha 3: '==' não existe na Quipo: use '=' para comparar
+código: 1
+
+---- Enter para continuar (próximo: D8) ----
+
+ D8. Erro sintático (item e) 
+
+$ cat -n exemplos/intermediario/erro/03_sintatico_bloco_sem_fechar.qpo
+     1	# soma de 1 até 10: o bloco do conte não foi fechado
+     2	total é inteiro
+     3	conte i em 1 até 10 <<
+     4	    total recebe total + i
+     5	mostre["Total: ", total]
+
+$ ./quipo < exemplos/intermediario/erro/03_sintatico_bloco_sem_fechar.qpo
+Erro sintático na linha 5: fim do programa inesperado: o bloco aberto com '<<' na linha 3 não foi fechado com '>>'
+código: 1
+
+  >> a mensagem diz em que linha o << foi aberto
+
+---- Enter para continuar (próximo: D9) ----
+
+ D9. Erro semântico (item f) 
+
+$ cat -n exemplos/avancado/erro/07_semantico_tipo_de_argumento.qpo
+     1	# Erro semântico: o parâmetro é inteiro e o argumento é texto
+     2	receita repete usa n é inteiro <<
+     3	    conte i em 1 até n <<
+     4	        exiba["*"]
+     5	    >>
+     6	    mostre[]
+     7	>>
+     8	
+     9	repete[3]
+    10	repete["3"]
+
+$ ./quipo < exemplos/avancado/erro/07_semantico_tipo_de_argumento.qpo
+Erro semântico na linha 10: o parâmetro 'n' de 'repete' é inteiro, mas o valor é texto
+código: 1
+
+---- Enter para continuar (próximo: D10) ----
+
+ D10. Vários erros semânticos de uma vez, sem cascata (item f) 
+
+$ cat -n /tmp/quipo_demo_sh/varios.qpo
+     1	v é fileira 1 até 3 de real
+     2	v@4 recebe 1.0
+     3	quando 3 << mostre[1] >>
+
+$ ./quipo < /tmp/quipo_demo_sh/varios.qpo
+Erro semântico na linha 2: índice 4 fora da faixa 1 até 3 da fileira 'v'
+Erro semântico na linha 3: a condição de 'quando' precisa ser lógica, mas é inteiro
+código: 1
+
+$ cat -n /tmp/quipo_demo_sh/cascata.qpo
+     1	a é inteiro vale "x" + 1
+     2	b é inteiro vale a * 2
+     3	mostre[(a + 1) * b]
+
+$ ./quipo < /tmp/quipo_demo_sh/cascata.qpo
+Erro semântico na linha 1: '+' exige números, mas recebeu texto e inteiro
+código: 1
+
+  >> cascata: as linhas 2 e 3 usam 'a', mas só a linha 1 tem erro (tipo interno 'erro')
+
+---- Enter para continuar (próximo: D11) ----
+
+ D11. Erros de execução: exige e tipo com faixa (item f) 
+
+$ ./quipo -o /tmp/quipo_demo_sh/raiz < exemplos/avancado/ok/08_erro_execucao_exigencia.qpo > /dev/null
+código: 0
+
+$ /tmp/quipo_demo_sh/raiz < exemplos/avancado/ok/08_erro_execucao_exigencia.in
+4
+10
+Erro de execução na linha 13: exigência de 'raiz_inteira' não atendida
+código: 1
+
+$ ./quipo -o /tmp/quipo_demo_sh/faixa < exemplos/avancado/ok/09_erro_execucao_faixa.qpo > /dev/null
+código: 0
+
+$ /tmp/quipo_demo_sh/faixa
+a = 70
+Erro de execução na linha 5: valor 120 fora da faixa 0 até 100 do tipo 'Percentual'
+código: 1
+
+  >> compilam com código 0; o executável para com código 1 e mostra a linha do erro
+
+---- Enter para continuar (próximo: D12) ----
+
+ D12. Todos os exemplos: python3 testar.py (fechamento) 
+
+  >> leva de 15 a 20 s no disco interno (de 40 s a quase 2 min no HD externo); enquanto roda, explicar o que ele confere
+
+$ python3 testar.py
+OK     avancado/erro/01_lexico_e_logico_de_c.qpo   Erro léxico na linha 3: '&&' não existe na Quipo: use '.e.'
+OK     avancado/erro/02_sintatico_parametros_entre_parenteses.qpo   Erro sintático na linha 2: os parâmetros vêm depois de 'usa', sem parênteses: receita soma usa NOME é TIPO, NOME é TIPO dá TIPO << ... >>
+OK     avancado/erro/03_sintatico_chamada_com_parenteses.qpo   Erro sintático na linha 6: chamadas usam colchetes: escreva dobro[...]
+OK     avancado/erro/04_sintatico_partes_fora_de_ordem.qpo   Erro sintático na linha 2: a ordem do cabeçalho é: receita metade usa PARÂMETROS dá TIPO exige CONDIÇÃO << ... >> (cada parte é opcional, mas vem nessa ordem)
+OK     avancado/erro/05_sintatico_receita_dentro_de_bloco.qpo   Erro sintático na linha 4: 'receita' só pode ser declarada no nível do arquivo, fora de qualquer << >> (o bloco aberto com '<<' na linha 2 ainda não foi fechado)
+OK     avancado/erro/06_semantico_numero_de_argumentos.qpo   Erro semântico na linha 7: a receita 'area' espera 2 argumento(s), mas recebeu 3
+OK     avancado/erro/07_semantico_tipo_de_argumento.qpo   Erro semântico na linha 10: o parâmetro 'n' de 'repete' é inteiro, mas o valor é texto
+OK     avancado/erro/08_semantico_fileira_com_faixa_diferente.qpo   Erro semântico na linha 11: o argumento 1 de 'zera' precisa ser fileira 1 até 5 de inteiro, mas é fileira 0 até 4 de inteiro
+OK     avancado/erro/09_semantico_devolva_sem_valor.qpo   Erro semântico na linha 4: a receita 'sinal' dá inteiro: 'devolva' precisa de um valor
+OK     avancado/erro/10_semantico_receita_sem_devolva.qpo   Erro semântico na linha 2: a receita 'quadrado' dá real mas não tem nenhum 'devolva'
+OK     avancado/erro/11_semantico_procedimento_em_expressao.qpo   Erro semântico na linha 7: 'linha' não devolve valor e não pode ser usada numa expressão
+OK     avancado/erro/12_semantico_global_declarada_depois.qpo   Erro semântico na linha 3: 'fator' só é declarada na linha 6; uma receita só enxerga as globais declaradas antes dela
+OK     avancado/erro/13_semantico_parametro_repetido.qpo   Erro semântico na linha 2: parâmetro 'a' repetido
+OK     avancado/erro/14_semantico_local_repete_parametro.qpo   Erro semântico na linha 3: 'n' já foi declarado neste trecho (linha 2)
+OK     avancado/erro/15_semantico_referencia_nao_variavel.qpo   Erro semântico na linha 14: o argumento 1 de 'move' (p) é passado por referência: precisa ser uma variável, posição ou campo
+OK     avancado/erro/16_semantico_devolva_em_procedimento.qpo   Erro semântico na linha 5: a receita 'avisa' não tem 'dá', então 'devolva' não pode ter valor
+OK     avancado/erro/17_semantico_argumento_constante_fora_da_faixa.qpo   Erro semântico na linha 10: o valor 15 está fora da faixa 1 até 12 do tipo 'Mes'
+OK     avancado/erro/18_semantico_atribui_constante_local.qpo   Erro semântico na linha 4: 'TAXA' é uma constante e não pode receber valor
+OK     avancado/erro/19_semantico_basta_fora_de_laco_na_receita.qpo   Erro semântico na linha 3: 'basta' só pode ser usado dentro de 'durante' ou 'conte'
+OK     avancado/erro/20_semantico_campo_no_lugar_da_ficha.qpo   Erro semântico na linha 13: o argumento 1 de 'move' precisa ser Ponto, mas é real
+OK     avancado/erro/21_sintatico_parametros_sem_usa.qpo   Erro sintático na linha 2: os parâmetros vêm depois de 'usa', sem parênteses: receita quadrado usa NOME é TIPO, NOME é TIPO dá TIPO << ... >>
+OK     avancado/erro/22_semantico_constante_tipo_errado.qpo   Erro semântico na linha 2: a constante 'PI' é real, mas o valor é texto
+OK     avancado/erro/23_lexico_atribuicao_de_pascal.qpo   Erro léxico na linha 5: ':=' não existe na Quipo: para atribuir use 'recebe'
+OK     avancado/erro/24_lexico_faixa_com_ponto_ponto.qpo   Erro léxico na linha 2: '..' não existe na Quipo: faixas usam 'até' (ex.: 1 até 10)
+OK     avancado/erro/25_lexico_escape_invalido.qpo   Erro léxico na linha 3: escape inválido '\s' no texto (escapes aceitos: \n \t \" \\)
+OK     avancado/ok/01_parametros_por_valor.qpo
+OK     avancado/ok/02_tipo_com_faixa.qpo
+OK     avancado/ok/03_fileira_e_ficha_por_referencia.qpo
+OK     avancado/ok/04_fileira_de_fichas.qpo
+OK     avancado/ok/05_recursao.qpo
+OK     avancado/ok/06_globais_e_locais.qpo
+OK     avancado/ok/07_estatisticas.qpo
+OK     avancado/ok/08_erro_execucao_exigencia.qpo   erro de execução, código 1
+OK     avancado/ok/09_erro_execucao_faixa.qpo   erro de execução, código 1
+OK     avancado/ok/10_derivados_locais.qpo
+OK     iniciante/erro/01_lexico_operador_porcento.qpo   Erro léxico na linha 4: '%' não existe na Quipo: use 'resto'
+OK     iniciante/erro/02_lexico_texto_sem_fechar.qpo   Erro léxico na linha 2: texto sem aspas de fechamento: feche com " na mesma linha
+OK     iniciante/erro/03_lexico_inteiro_grande.qpo   Erro léxico na linha 2: o número 3000000000 não cabe em inteiro (máximo 2147483647)
+OK     iniciante/erro/04_lexico_igual_duplo.qpo   Erro léxico na linha 3: '==' não existe na Quipo: use '=' para comparar
+OK     iniciante/erro/05_sintatico_atribuicao_com_igual.qpo   Erro sintático na linha 4: para atribuir use 'recebe' (o '=' só compara)
+OK     iniciante/erro/06_sintatico_chamada_com_parenteses.qpo   Erro sintático na linha 3: chamadas usam colchetes: escreva mostre[...]
+OK     iniciante/erro/07_sintatico_comparacao_encadeada.qpo   Erro sintático na linha 3: comparações não se encadeiam: escreva, por exemplo, a <= b .e. b <= c
+OK     iniciante/erro/08_sintatico_palavra_reservada.qpo   Erro sintático na linha 4: 'resto' é palavra reservada e não pode ser usada como nome
+OK     iniciante/erro/09_semantico_tipo_incompativel.qpo   Erro semântico na linha 4: 'media' é inteiro, mas o valor é real
+OK     iniciante/erro/10_semantico_variavel_nao_declarada.qpo   Erro semântico na linha 5: 'totl' não foi declarado
+OK     iniciante/erro/11_semantico_texto_mais_numero.qpo   Erro semântico na linha 3: '+' exige números, mas recebeu texto e real
+OK     iniciante/erro/12_semantico_constante_recebe_valor.qpo   Erro semântico na linha 4: 'TAXA' é uma constante e não pode receber valor
+OK     iniciante/erro/13_semantico_indice_fora_da_faixa.qpo   Erro semântico na linha 4: índice 0 fora da faixa 1 até 5 da fileira 'notas'
+OK     iniciante/erro/14_semantico_valor_fora_da_faixa.qpo   Erro semântico na linha 4: o valor 13 está fora da faixa 1 até 12 do tipo 'Mes'
+OK     iniciante/erro/15_semantico_quociente_com_real.qpo   Erro semântico na linha 3: 'quociente' exige dois inteiros, mas recebeu real e inteiro
+OK     iniciante/erro/16_semantico_logico_com_numero.qpo   Erro semântico na linha 4: o operador '.e.' exige valores lógicos, mas recebeu real
+OK     iniciante/erro/17_semantico_casas_em_texto.qpo   Erro semântico na linha 4: 'com ... casas' só se aplica a números, não a texto
+OK     iniciante/erro/18_semantico_nome_de_nativa.qpo   Erro semântico na linha 2: 'tamanho' é uma função nativa e não pode ser redeclarada
+OK     iniciante/erro/19_semantico_campo_inexistente_na_ficha.qpo   Erro semântico na linha 8: a ficha 'Aluno' não tem o campo 'idade'
+OK     iniciante/erro/20_semantico_leitura_em_tipo_errado.qpo   Erro semântico na linha 2: 'nome' é texto, mas o valor é inteiro
+OK     iniciante/erro/21_semantico_comparacao_texto_com_numero.qpo   Erro semântico na linha 3: '<' compara números com números ou textos com textos, mas recebeu texto e inteiro
+OK     iniciante/erro/22_semantico_nao_com_numero.qpo   Erro semântico na linha 3: '.nao.' exige um valor lógico, mas recebeu inteiro
+OK     iniciante/ok/01_tipos_basicos.qpo
+OK     iniciante/ok/02_operadores_aritmeticos.qpo
+OK     iniciante/ok/03_relacionais_e_logicos.qpo
+OK     iniciante/ok/04_fileiras_e_reducoes.qpo
+OK     iniciante/ok/05_ficha_e_tipo_com_faixa.qpo
+OK     iniciante/ok/06_entrada_e_utilidades.qpo
+OK     iniciante/ok/07_leitura_ate_acabar.qpo
+OK     iniciante/ok/08_erro_execucao_divisao.qpo   erro de execução, código 1
+OK     intermediario/erro/01_lexico_e_comercial.qpo   Erro léxico na linha 5: '&&' não existe na Quipo: use '.e.'
+OK     intermediario/erro/02_lexico_resto_com_porcento.qpo   Erro léxico na linha 5: '%' não existe na Quipo: use 'resto'
+OK     intermediario/erro/03_sintatico_bloco_sem_fechar.qpo   Erro sintático na linha 5: fim do programa inesperado: o bloco aberto com '<<' na linha 3 não foi fechado com '>>'
+OK     intermediario/erro/04_sintatico_contrario_sem_quando.qpo   Erro sintático na linha 4: 'contrario' precisa vir logo depois do bloco de um 'quando': quando CONDIÇÃO << ... >> contrario << ... >>
+OK     intermediario/erro/05_sintatico_conte_sem_ate.qpo   Erro sintático na linha 3: o 'conte' se escreve: conte i em INÍCIO até FIM << ... >>
+OK     intermediario/erro/06_sintatico_atribuicao_com_igual.qpo   Erro sintático na linha 5: para atribuir use 'recebe' (o '=' só compara)
+OK     intermediario/erro/07_semantico_condicao_nao_logica.qpo   Erro semântico na linha 3: a condição de 'durante' precisa ser lógica, mas é inteiro
+OK     intermediario/erro/08_semantico_limite_real_no_conte.qpo   Erro semântico na linha 4: os limites do 'conte' precisam ser inteiros, mas um é real (use inteiro_de)
+OK     intermediario/erro/09_semantico_atribuir_variavel_do_conte.qpo   Erro semântico na linha 5: 'i' é a variável do 'conte' e não pode receber valor
+OK     intermediario/erro/10_semantico_basta_fora_de_laco.qpo   Erro semântico na linha 5: 'basta' só pode ser usado dentro de 'durante' ou 'conte'
+OK     intermediario/erro/11_semantico_conte_aninhado_mesmo_nome.qpo   Erro semântico na linha 4: 'i' já foi declarado neste trecho (linha 2)
+OK     intermediario/erro/12_semantico_real_em_posicao_inteira.qpo   Erro semântico na linha 7: 'estoque@i' é inteiro, mas o valor é real
+OK     intermediario/erro/13_semantico_variavel_do_conte_fora_do_laco.qpo   Erro semântico na linha 6: 'i' não foi declarado
+OK     intermediario/erro/14_sintatico_conte_com_de.qpo   Erro sintático na linha 2: o 'conte' se escreve: conte i em INÍCIO até FIM << ... >>
+OK     intermediario/erro/15_lexico_diferente_de_c.qpo   Erro léxico na linha 4: '!=' não existe na Quipo: use '~=' para 'diferente'
+OK     intermediario/erro/16_lexico_ou_de_c.qpo   Erro léxico na linha 3: '||' não existe na Quipo: use '.ou.'
+OK     intermediario/ok/01_atribuicoes_estoque.qpo
+OK     intermediario/ok/02_situacao_alunos.qpo
+OK     intermediario/ok/03_busca_e_poupanca.qpo
+OK     intermediario/ok/04_contagens.qpo
+OK     intermediario/ok/05_vendas_com_basta.qpo
+OK     intermediario/ok/06_caixa_ate_o_fim.qpo
+OK     intermediario/ok/07_ranking_e_histograma.qpo
+OK     intermediario/ok/08_erro_execucao_indice.qpo   erro de execução, código 1
+
+Total: 89 exemplos, 0 falha(s).
+
+Fim da demonstração.
+
+===================================================================== ./demo.sh 13
+
+ D13. Extra: programa pedido na hora (quadrados de 1 a 10) 
+
+$ cat /tmp/quipo_demo_sh/quadrados.qpo
+v é fileira 1 até 10 de inteiro
+conte i em 1 até 10 <<
+    v@i recebe i * i
+>>
+conte i em 1 até 10 <<
+    exiba[v@i, " "]
+>>
+mostre[]
+mostre["Soma: ", soma_de[v], "  Média: ", media_de[v]]
+
+$ ./quipo -o /tmp/quipo_demo_sh/quadrados < /tmp/quipo_demo_sh/quadrados.qpo > /dev/null
+código: 0
+
+$ /tmp/quipo_demo_sh/quadrados
+1 4 9 16 25 36 49 64 81 100 
+Soma: 385  Média: 38.50
+código: 0
+
+Fim da demonstração.
+
+===================================================================== Apêndice: IR completa do media.qpo (passo 4 sem o head)
+$ ./quipo -o /tmp/quipo_demo_sh/media < /tmp/quipo_demo_sh/media.qpo
 ; Programa Quipo traduzido para LLVM IR
 
 @g.soma.1 = global double zeroinitializer
@@ -370,248 +747,4 @@ declare double @llvm.sqrt.f64(double)
 declare double @llvm.fabs.f64(double)
 declare i32 @llvm.abs.i32(i32, i1)
 declare void @llvm.memset.p0.i64(ptr, i8, i64, i1)
-
-$ echo 1 2 3 4 5 6 7 8 9 10 | $D/media
-Média: 5.50
-
-===== D5. Curto-circuito
-$ ./quipo -o $D/curto < $D/curto.qpo | sed -n '/define i32 @main/,/^}/p'
-define i32 @main() {
-entrada:
-  %v.logico.3 = alloca i1
-  store i32 0, ptr @g.x.1
-  store i32 5, ptr @g.x.1
-  %t5 = load i32, ptr @g.x.1
-  %t6 = icmp sgt i32 %t5, 0
-  store i1 %t6, ptr %v.logico.3
-  br i1 %t6, label %logico.prox.7, label %logico.fim.4
-logico.prox.7:
-  %t8 = load i32, ptr @g.x.1
-  %t9 = icmp slt i32 %t8, 10
-  store i1 %t9, ptr %v.logico.3
-  br label %logico.fim.4
-logico.fim.4:
-  %t10 = load i1, ptr %v.logico.3
-  br i1 %t10, label %entao.11, label %fim_quando.2
-entao.11:
-  call void @__qp_escreve_txt(ptr @.txt.0)
-  call void @__qp_nova_linha()
-  br label %fim_quando.2
-fim_quando.2:
-  ret i32 0
-}
-
-===== D6. Erros na saída padrão
-$ ./quipo < exemplos/iniciante/erro/05_sintatico_atribuicao_com_igual.qpo 2> /dev/null; echo "código: $?"
-Erro sintático na linha 4: para atribuir use 'recebe' (o '=' só compara)
-código: 1
-
-$ ./quipo < exemplos/iniciante/erro/05_sintatico_atribuicao_com_igual.qpo > /dev/null; echo "código: $?"
-código: 1
-
-===== D7. Erro léxico
-$ cat -n exemplos/iniciante/erro/04_lexico_igual_duplo.qpo
-     1	# Controle de maioridade: a comparação usa '=', não '=='
-     2	idade é inteiro vale pegue_inteiro[]
-     3	maior é logico vale idade == 18
-     4	mostre["Tem 18 anos? ", maior]
-
-$ ./quipo < exemplos/iniciante/erro/04_lexico_igual_duplo.qpo; echo "código: $?"
-Erro léxico na linha 3: '==' não existe na Quipo: use '=' para comparar
-código: 1
-
-===== D8. Erro sintático
-$ cat -n exemplos/intermediario/erro/03_sintatico_bloco_sem_fechar.qpo
-     1	# soma de 1 até 10: o bloco do conte não foi fechado
-     2	total é inteiro
-     3	conte i em 1 até 10 <<
-     4	    total recebe total + i
-     5	mostre["Total: ", total]
-
-$ ./quipo < exemplos/intermediario/erro/03_sintatico_bloco_sem_fechar.qpo; echo "código: $?"
-Erro sintático na linha 5: fim do programa inesperado: o bloco aberto com '<<' na linha 3 não foi fechado com '>>'
-código: 1
-
-===== D9. Erro semântico
-$ cat -n exemplos/avancado/erro/07_semantico_tipo_de_argumento.qpo
-     1	# Erro semântico: o parâmetro é inteiro e o argumento é texto
-     2	receita repete usa n é inteiro <<
-     3	    conte i em 1 até n <<
-     4	        exiba["*"]
-     5	    >>
-     6	    mostre[]
-     7	>>
-     8	
-     9	repete[3]
-    10	repete["3"]
-
-$ ./quipo < exemplos/avancado/erro/07_semantico_tipo_de_argumento.qpo; echo "código: $?"
-Erro semântico na linha 10: o parâmetro 'n' de 'repete' é inteiro, mas o valor é texto
-código: 1
-
-===== D10. Vários erros semânticos e nenhuma cascata
-$ cat -n $D/varios.qpo
-     1	v é fileira 1 até 3 de real
-     2	v@4 recebe 1.0
-     3	quando 3 << mostre[1] >>
-
-$ ./quipo < $D/varios.qpo; echo "código: $?"
-Erro semântico na linha 2: índice 4 fora da faixa 1 até 3 da fileira 'v'
-Erro semântico na linha 3: a condição de 'quando' precisa ser lógica, mas é inteiro
-código: 1
-
-$ cat -n $D/cascata.qpo
-     1	a é inteiro vale "x" + 1
-     2	b é inteiro vale a * 2
-     3	mostre[(a + 1) * b]
-
-$ ./quipo < $D/cascata.qpo; echo "código: $?"
-Erro semântico na linha 1: '+' exige números, mas recebeu texto e inteiro
-código: 1
-
-===== D11. Erros de execução
-$ cat -n exemplos/avancado/ok/08_erro_execucao_exigencia.qpo
-     1	# Termina com erro de execução: a exigência de 'raiz_inteira' não é atendida.
-     2	receita raiz_inteira usa n é inteiro dá inteiro exige n >= 0 <<
-     3	    r é inteiro vale 0
-     4	    durante (r + 1) * (r + 1) <= n <<
-     5	        r recebe r + 1
-     6	    >>
-     7	    devolva r
-     8	>>
-     9	
-    10	mostre[raiz_inteira[17]]
-    11	mostre[raiz_inteira[100]]
-    12	x é inteiro vale pegue_inteiro[]
-    13	mostre[raiz_inteira[x]]
-    14	mostre["não chega aqui"]
-
-$ ./quipo -o $D/raiz < exemplos/avancado/ok/08_erro_execucao_exigencia.qpo > /dev/null
-
-$ $D/raiz < exemplos/avancado/ok/08_erro_execucao_exigencia.in; echo "código: $?"
-4
-10
-Erro de execução na linha 13: exigência de 'raiz_inteira' não atendida
-código: 1
-
-$ cat -n exemplos/avancado/ok/09_erro_execucao_faixa.qpo
-     1	# Termina com erro de execução: o valor devolvido sai da faixa do tipo.
-     2	tipo Percentual é inteiro de 0 até 100
-     3	
-     4	receita aumenta usa p é Percentual, extra é inteiro dá Percentual <<
-     5	    devolva p + extra
-     6	>>
-     7	
-     8	a é Percentual vale 40
-     9	a recebe aumenta[a, 30]
-    10	mostre["a = ", a]
-    11	a recebe aumenta[a, 50]
-    12	mostre["não chega aqui"]
-
-$ ./quipo -o $D/faixa < exemplos/avancado/ok/09_erro_execucao_faixa.qpo > /dev/null
-
-$ $D/faixa; echo "código: $?"
-a = 70
-Erro de execução na linha 5: valor 120 fora da faixa 0 até 100 do tipo 'Percentual'
-código: 1
-
-===== D12. Todos os testes
-$ python3 testar.py
-OK     avancado/erro/01_lexico_e_logico_de_c.qpo   Erro léxico na linha 3: '&&' não existe na Quipo: use '.e.'
-OK     avancado/erro/02_sintatico_parametros_entre_parenteses.qpo   Erro sintático na linha 2: os parâmetros vêm depois de 'usa', sem parênteses: receita soma usa a é inteiro, b é inteiro dá TIPO << ... >>
-OK     avancado/erro/03_sintatico_chamada_com_parenteses.qpo   Erro sintático na linha 6: chamadas usam colchetes: escreva dobro[...]
-OK     avancado/erro/04_sintatico_partes_fora_de_ordem.qpo   Erro sintático na linha 2: a ordem do cabeçalho é: receita metade usa PARÂMETROS dá TIPO exige CONDIÇÃO << ... >> (cada parte é opcional, mas vem nessa ordem)
-OK     avancado/erro/05_sintatico_receita_dentro_de_bloco.qpo   Erro sintático na linha 4: 'receita' só pode ser declarada no nível do arquivo, fora de qualquer << >>
-OK     avancado/erro/06_semantico_numero_de_argumentos.qpo   Erro semântico na linha 7: a receita 'area' espera 2 argumento(s), mas recebeu 3
-OK     avancado/erro/07_semantico_tipo_de_argumento.qpo   Erro semântico na linha 10: o parâmetro 'n' de 'repete' é inteiro, mas o valor é texto
-OK     avancado/erro/08_semantico_fileira_com_faixa_diferente.qpo   Erro semântico na linha 11: o argumento 1 de 'zera' precisa ser fileira 1 até 5 de inteiro, mas é fileira 0 até 4 de inteiro
-OK     avancado/erro/09_semantico_devolva_sem_valor.qpo   Erro semântico na linha 4: a receita 'sinal' dá inteiro: 'devolva' precisa de um valor
-OK     avancado/erro/10_semantico_receita_sem_devolva.qpo   Erro semântico na linha 2: a receita 'quadrado' dá real mas não tem nenhum 'devolva'
-OK     avancado/erro/11_semantico_procedimento_em_expressao.qpo   Erro semântico na linha 7: 'linha' não devolve valor e não pode ser usada numa expressão
-OK     avancado/erro/12_semantico_global_declarada_depois.qpo   Erro semântico na linha 3: 'fator' só é declarada na linha 6; uma receita só enxerga as globais declaradas antes dela
-OK     avancado/erro/13_semantico_parametro_repetido.qpo   Erro semântico na linha 2: parâmetro 'a' repetido
-OK     avancado/erro/14_semantico_local_repete_parametro.qpo   Erro semântico na linha 3: 'n' já foi declarado neste trecho (linha 2)
-OK     avancado/erro/15_semantico_referencia_nao_variavel.qpo   Erro semântico na linha 14: o argumento 1 de 'move' (p) é passado por referência: precisa ser uma variável, posição ou campo
-OK     avancado/erro/16_semantico_devolva_em_procedimento.qpo   Erro semântico na linha 5: a receita 'avisa' não tem 'dá', então 'devolva' não pode ter valor
-OK     avancado/erro/17_semantico_argumento_constante_fora_da_faixa.qpo   Erro semântico na linha 10: o valor 15 está fora da faixa 1 até 12 do tipo 'Mes'
-OK     avancado/erro/18_semantico_atribui_constante_local.qpo   Erro semântico na linha 4: 'TAXA' é uma constante e não pode receber valor
-OK     avancado/erro/19_semantico_basta_fora_de_laco_na_receita.qpo   Erro semântico na linha 3: 'basta' só pode ser usado dentro de 'durante' ou 'conte'
-OK     avancado/erro/20_semantico_campo_no_lugar_da_ficha.qpo   Erro semântico na linha 13: o argumento 1 de 'move' precisa ser Ponto, mas é real
-OK     avancado/erro/21_sintatico_parametros_sem_usa.qpo   Erro sintático na linha 2: os parâmetros vêm depois de 'usa', sem parênteses: receita quadrado usa a é inteiro, b é inteiro dá TIPO << ... >>
-OK     avancado/ok/01_parametros_por_valor.qpo
-OK     avancado/ok/02_tipo_com_faixa.qpo
-OK     avancado/ok/03_fileira_e_ficha_por_referencia.qpo
-OK     avancado/ok/04_fileira_de_fichas.qpo
-OK     avancado/ok/05_recursao.qpo
-OK     avancado/ok/06_globais_e_locais.qpo
-OK     avancado/ok/07_estatisticas.qpo
-OK     avancado/ok/08_erro_execucao_exigencia.qpo
-OK     avancado/ok/09_erro_execucao_faixa.qpo
-OK     iniciante/erro/01_lexico_operador_porcento.qpo   Erro léxico na linha 4: '%' não existe na Quipo: use 'resto'
-OK     iniciante/erro/02_lexico_texto_sem_fechar.qpo   Erro léxico na linha 2: texto sem aspas de fechamento: feche com " na mesma linha
-OK     iniciante/erro/03_lexico_inteiro_grande.qpo   Erro léxico na linha 2: o número 3000000000 não cabe em inteiro (máximo 2147483647)
-OK     iniciante/erro/04_lexico_igual_duplo.qpo   Erro léxico na linha 3: '==' não existe na Quipo: use '=' para comparar
-OK     iniciante/erro/05_sintatico_atribuicao_com_igual.qpo   Erro sintático na linha 4: para atribuir use 'recebe' (o '=' só compara)
-OK     iniciante/erro/06_sintatico_chamada_com_parenteses.qpo   Erro sintático na linha 3: chamadas usam colchetes: escreva mostre[...]
-OK     iniciante/erro/07_sintatico_comparacao_encadeada.qpo   Erro sintático na linha 3: comparações não se encadeiam: escreva, por exemplo, a <= b .e. b <= c
-OK     iniciante/erro/08_sintatico_palavra_reservada.qpo   Erro sintático na linha 4: 'resto' é palavra reservada e não pode ser usada como nome
-OK     iniciante/erro/09_semantico_tipo_incompativel.qpo   Erro semântico na linha 4: 'media' é inteiro, mas o valor é real
-OK     iniciante/erro/10_semantico_variavel_nao_declarada.qpo   Erro semântico na linha 5: 'totl' não foi declarado
-OK     iniciante/erro/11_semantico_texto_mais_numero.qpo   Erro semântico na linha 3: '+' exige números, mas recebeu texto e real
-OK     iniciante/erro/12_semantico_constante_recebe_valor.qpo   Erro semântico na linha 4: 'TAXA' é uma constante e não pode receber valor
-OK     iniciante/erro/13_semantico_indice_fora_da_faixa.qpo   Erro semântico na linha 4: índice 0 fora da faixa 1 até 5 da fileira 'notas'
-OK     iniciante/erro/14_semantico_valor_fora_da_faixa.qpo   Erro semântico na linha 4: o valor 13 está fora da faixa 1 até 12 do tipo 'Mes'
-OK     iniciante/erro/15_semantico_quociente_com_real.qpo   Erro semântico na linha 3: 'quociente' exige dois inteiros, mas recebeu real e inteiro
-OK     iniciante/erro/16_semantico_logico_com_numero.qpo   Erro semântico na linha 4: o operador '.e.' exige valores lógicos, mas recebeu real
-OK     iniciante/erro/17_semantico_casas_em_texto.qpo   Erro semântico na linha 4: 'com ... casas' só se aplica a números, não a texto
-OK     iniciante/erro/18_semantico_nome_de_nativa.qpo   Erro semântico na linha 2: 'tamanho' é uma função nativa e não pode ser redeclarada
-OK     iniciante/ok/01_tipos_basicos.qpo
-OK     iniciante/ok/02_operadores_aritmeticos.qpo
-OK     iniciante/ok/03_relacionais_e_logicos.qpo
-OK     iniciante/ok/04_fileiras_e_reducoes.qpo
-OK     iniciante/ok/05_ficha_e_tipo_com_faixa.qpo
-OK     iniciante/ok/06_entrada_e_utilidades.qpo
-OK     iniciante/ok/07_leitura_ate_acabar.qpo
-OK     intermediario/erro/01_lexico_e_comercial.qpo   Erro léxico na linha 5: '&&' não existe na Quipo: use '.e.'
-OK     intermediario/erro/02_lexico_resto_com_porcento.qpo   Erro léxico na linha 5: '%' não existe na Quipo: use 'resto'
-OK     intermediario/erro/03_sintatico_bloco_sem_fechar.qpo   Erro sintático na linha 5: fim do programa inesperado: o bloco aberto com '<<' na linha 3 não foi fechado com '>>'
-OK     intermediario/erro/04_sintatico_contrario_sem_quando.qpo   Erro sintático na linha 4: 'contrario' precisa vir logo depois do bloco de um 'quando': quando CONDIÇÃO << ... >> contrario << ... >>
-OK     intermediario/erro/05_sintatico_conte_sem_ate.qpo   Erro sintático na linha 3: o 'conte' se escreve: conte i em INÍCIO até FIM << ... >>
-OK     intermediario/erro/06_sintatico_atribuicao_com_igual.qpo   Erro sintático na linha 5: para atribuir use 'recebe' (o '=' só compara)
-OK     intermediario/erro/07_semantico_condicao_nao_logica.qpo   Erro semântico na linha 3: a condição de 'durante' precisa ser lógica, mas é inteiro
-OK     intermediario/erro/08_semantico_limite_real_no_conte.qpo   Erro semântico na linha 4: os limites do 'conte' precisam ser inteiros, mas um é real (use inteiro_de)
-OK     intermediario/erro/09_semantico_atribuir_variavel_do_conte.qpo   Erro semântico na linha 5: 'i' é a variável do 'conte' e não pode receber valor
-OK     intermediario/erro/10_semantico_basta_fora_de_laco.qpo   Erro semântico na linha 5: 'basta' só pode ser usado dentro de 'durante' ou 'conte'
-OK     intermediario/erro/11_semantico_conte_aninhado_mesmo_nome.qpo   Erro semântico na linha 4: 'i' já foi declarado neste trecho (linha 2)
-OK     intermediario/erro/12_semantico_real_em_posicao_inteira.qpo   Erro semântico na linha 7: 'estoque@i' é inteiro, mas o valor é real
-OK     intermediario/erro/13_semantico_variavel_do_conte_fora_do_laco.qpo   Erro semântico na linha 6: 'i' não foi declarado
-OK     intermediario/erro/14_sintatico_conte_com_de.qpo   Erro sintático na linha 2: o 'conte' se escreve: conte i em INÍCIO até FIM << ... >>
-OK     intermediario/ok/01_atribuicoes_estoque.qpo
-OK     intermediario/ok/02_situacao_alunos.qpo
-OK     intermediario/ok/03_busca_e_poupanca.qpo
-OK     intermediario/ok/04_contagens.qpo
-OK     intermediario/ok/05_vendas_com_basta.qpo
-OK     intermediario/ok/06_caixa_ate_o_fim.qpo
-OK     intermediario/ok/07_ranking_e_histograma.qpo
-
-Total: 76 exemplos, 0 falha(s).
-
-===== D13. Programa pedido na hora
-$ cat $D/quadrados.qpo
-v é fileira 1 até 10 de inteiro
-conte i em 1 até 10 <<
-    v@i recebe i * i
->>
-conte i em 1 até 10 <<
-    exiba[v@i, " "]
->>
-mostre[]
-mostre["Soma: ", soma_de[v], "  Média: ", media_de[v]]
-
-$ ./quipo -o $D/quadrados < $D/quadrados.qpo > /dev/null; echo "código: $?"
 código: 0
-
-$ $D/quadrados
-1 4 9 16 25 36 49 64 81 100 
-Soma: 385  Média: 38.50
-

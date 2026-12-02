@@ -17,7 +17,7 @@ As referências são ao livro *Compiladores: princípios, técnicas e ferramenta
 | `fileira A até B de T` | `[N x T]`, N = B − A + 1 | posição `i` fica no deslocamento `i − A` |
 | `ficha Nome` | `%ficha.Nome.k = type { ... }` (k = ordem da ficha no arquivo) | campos na ordem de declaração |
 | variável global | `@g.nome.N = global T zeroinitializer` | área estática; o valor inicial do tipo é gravado no começo de `@main` |
-| variável local | `%v.nome.N = alloca T` no bloco de entrada | registro de ativação na pilha; fileiras/fichas locais com mais de 65536 células vão para o heap (`malloc` no início, `free` antes de cada `ret`) |
+| variável local | `%v.nome.N = alloca T` no bloco de entrada | registro de ativação na pilha; fileiras/fichas locais com mais de 65536 células vão para o heap (`malloc` no início, `free` antes de cada `ret`); o limite de 65536 células vale por variável, e o quadro inteiro da receita fica na pilha do executável (256 MB no macOS) |
 | parâmetro básico | valor copiado para uma `alloca` | passagem por valor |
 | parâmetro fileira/ficha | `ptr` | passagem por referência |
 | receita | `define T @r.nome.N(...)` | com `exige`, recebe também a linha da chamada |
@@ -31,8 +31,8 @@ As referências são ao livro *Compiladores: princípios, técnicas e ferramenta
 | expressão constante | o valor já calculado na compilação (`2 ^ 3 ^ 2` vira `512`) |
 | `a + b`, `a - b`, `a * b` | `add/sub/mul i32`, ou `fadd/fsub/fmul double` se algum lado é real (o inteiro passa por `sitofp`) |
 | `a / b` | `sitofp` dos lados inteiros, verificação de divisor zero, `fdiv double` |
-| `a quociente b`, `a resto b` | verificação de divisor zero, `sdiv` / `srem i32` |
-| `a ^ b` | inteiros: rotina `@__qp_pot_i32` (laço de multiplicações); real: `@llvm.pow.f64` |
+| `a quociente b`, `a resto b` | verificação de divisor zero, `sdiv` / `srem i32`; divisor -1 é tratado à parte (`sub i32 0, a` / resto 0, com `select` quando o divisor não é constante), porque `sdiv` de -2147483648 por -1 é indefinido no LLVM (`_divisao_inteira`) |
+| `a ^ b` | inteiros: rotina `@__qp_pot_i32` (exponenciação por quadrados: no máximo 31 voltas); real: `@llvm.pow.f64` |
 | `-a` | `sub i32 0, a` ou `fneg double a` |
 | `a < b` etc. | `icmp slt/sle/sgt/sge`, `fcmp olt/...` ou `strcmp` + `icmp` para textos |
 | `a = b`, `a ~= b` | `icmp eq/ne`, `fcmp oeq/une` ou `strcmp` |
@@ -47,7 +47,7 @@ As referências são ao livro *Compiladores: princípios, técnicas e ferramenta
 |---|---|
 | `x é T vale e` | `alloca` no bloco de entrada; `store` do valor convertido (e verificado, se T tem faixa) |
 | `x é T` | `store` do valor inicial (0, 0.0, "", falso ou o limite inferior da faixa); fileiras e fichas: `memset` com zero ou um laço que inicia cada elemento |
-| `alvo recebe e` | avalia `e`, calcula o endereço do alvo, converte, verifica a faixa e faz `store` |
+| `alvo recebe e` | avalia `e`, converte para o tipo do alvo e verifica a faixa; depois calcula o endereço do alvo (com `@__qp_indice` se houver `v@i`) e faz `store`. O lado direito é avaliado antes do alvo |
 | `quando C << S1 >> contrario << S2 >>` | `br i1 C, label %entao, label %senao`; ao fim de cada ramo, `br label %fim_quando` (Fig. 6.36) |
 | `durante C << S >>` | rótulos `durante.cond` → `durante.corpo` → volta a `durante.cond`; saída em `durante.fim` |
 | `conte i em A até B pulando P << S >>` | `A` e `B` calculados uma vez; `conte.cond` faz o primeiro teste `i ≤ B` (ou `i ≥ B` se P < 0); `conte.prox` soma P em 64 bits e decide a próxima volta, assim o laço nunca dá a volta no limite do inteiro |

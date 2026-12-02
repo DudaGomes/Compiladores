@@ -7,10 +7,18 @@ Roteiro de uso, sempre numa **conversa nova** com a LLM:
    - `aplicacao/guia_quipo_para_llm.md` (o guia resumido, com o checklist da seção 7).
 2. Na mesma conversa, enviar **um prompt de algoritmo por vez** (seção B), na ordem 1, 2, 3.
 3. Colar o código que a LLM devolver em `aplicacao/ensaio/<nome>.qpo`, compilar e executar (comandos no
-   `relatorio_aplicacao.md`, ou tudo de uma vez com `sh aplicacao/ensaio/conferir.sh`).
+   `relatorio_aplicacao.md`, a partir de `projeto_final/compilador/`, ou tudo de uma vez com
+   `sh aplicacao/ensaio/conferir.sh` a partir de `projeto_final/`; o certo é terminar com
+   `falhas: 0   sem código ainda: 0`). O código do ensaio de 01/12 fica em
+   `aplicacao/ensaio/ensaio_0112/` e as soluções de controle da dupla (que **não** são da LLM) em
+   `aplicacao/ensaio/referencia/`; nenhum dos dois ocupa os nomes que o `conferir.sh` lê.
 4. Se o compilador acusar erro, enviar o **prompt de correção** (seção C) com a mensagem do compilador
    colada sem edição. Se compilar mas a saída sair errada, usar o prompt da seção D.
 5. Anotar cada rodada (prompt enviado, mensagem do compilador, resultado) na tabela do relatório.
+
+Antes do dia, ensaiar este roteiro inteiro uma vez, numa conversa nova, com os prompts A, B1, B2 e B3
+**exatamente** como estão aqui: o ensaio de 01/12 usou pedidos mais simples, então os prompts B ainda
+não foram testados numa LLM.
 
 Regras que seguimos para o ensaio ser honesto:
 - Só entra no `.qpo` o código que a LLM escreveu. Nós **não** corrigimos nada à mão.
