@@ -262,9 +262,26 @@ os arquivos temporários (em `/tmp/quipo_demo_sh`) no fim.
 ```
 
 1ª linha: todos os passos (1 a 11), com pausa "Enter para continuar" entre eles; 2ª: só o passo 4;
-3ª: do passo 7 até o 11; 4ª: confere `python3` e `clang` e lista os passos. O passo 12 (programa
+3ª: do passo 7 até o 11; 4ª: confere `python3` e `clang` e lista os passos e os testes com nome. O passo 12 (programa
 pedido na hora) só roda com `./demo.sh 12`. A saída real de todos os passos está em
 `../apresentacao/demo_saidas.txt`.
+
+Cada passo e cada tipo de erro de cada nível também têm um nome, para escolher o teste na hora:
+
+```bash
+./demo.sh lista
+./demo.sh erro-sintatico
+./demo.sh avancado-erro-lexico iniciante-erro-execucao
+./demo.sh intermediario
+./demo.sh exemplo exemplos/avancado/ok/05_recursao
+```
+
+1ª linha: lista os nomes (por exemplo `entrada-padrao`, `ir`, `saida-padrao`, `erro-lexico`, `erro-semantico`,
+`erro-execucao`, `todos` e, para cada nível, `NIVEL-acerto`, `NIVEL-erro-lexico`,
+`NIVEL-erro-sintatico`, `NIVEL-erro-semantico` e `NIVEL-erro-execucao`); 2ª: o mesmo que o passo 7;
+3ª: dois testes, um depois do outro; 4ª: o nível intermediário inteiro (o acerto e os quatro tipos
+de erro, com "Enter para continuar" entre eles); 5ª: mostra e roda qualquer exemplo, como o `testar.py`. Maiúsculas, acentos, `_` e espaço
+não importam nos nomes.
 
 ---
 

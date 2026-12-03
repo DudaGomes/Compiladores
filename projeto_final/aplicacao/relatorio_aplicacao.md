@@ -40,7 +40,7 @@ Os comandos de compilação e execução abaixo (seções 4 a 6 e o ensaio) part
 `projeto_final/compilador/`. Entre nela uma única vez, no começo:
 
 ```bash
-cd "/Volumes/HD duda/analisador/projeto_final/compilador"
+cd ~/Projetos/Compiladores/projeto_final/compilador
 ```
 
 Só o `conferir.sh` (seção 3.2) pode ser chamado de qualquer pasta. Os blocos de comando não têm

@@ -20,7 +20,7 @@ abaixo a resume e foi conferido com o compilador.
 3. Se você tiver acesso ao terminal e ao compilador (pasta `projeto_final/compilador/` do projeto, com o
    executável `quipo`), **compile e rode antes de responder**:
    ```bash
-   cd "/Volumes/HD duda/analisador/projeto_final/compilador"
+   cd ~/Projetos/Compiladores/projeto_final/compilador
    ./quipo -o /tmp/quipo_prog < programa.qpo > /dev/null && /tmp/quipo_prog < entrada.txt
    ```
    Se der `Erro léxico|sintático|semântico na linha N: ...`, corrija com a seção 6 do guia e

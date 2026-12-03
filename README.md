@@ -31,3 +31,16 @@ os comandos.
 | `projeto_final/apresentacao/` | roteiro da apresentação da etapa 2 (`.md` e `.pdf`), a cola de uma página e a saída real do `demo.sh` |
 | `projeto_final/analise/` | análise do enunciado e das propostas de linguagem |
 | `tarefa07/` | Tarefa 7: gramáticas ANTLR da linguagem da tarefa |
+| `trabalho_final_2026_2_v1.pdf` | enunciado do projeto final |
+
+## Atalhos
+
+| Para | Comando (a partir de `projeto_final/compilador`) |
+|---|---|
+| ver os testes da apresentação, com nome | `./demo.sh lista` |
+| rodar um teste pelo nome | `./demo.sh erro-sintatico` (ou `iniciante`, `intermediario`, `avancado`, `ir`, `todos`...) |
+| colar um programa no terminal e rodar | `./quipo -o /tmp/prog && /tmp/prog`, colar o código, Enter e Ctrl+D |
+| conferir os 3 algoritmos da etapa 3 | `sh ../aplicacao/ensaio/conferir.sh` |
+
+Roteiro e cola da apresentação: `projeto_final/apresentacao/` (`roteiro_etapa2.pdf`, `cola.pdf`).
+Prompts da etapa 3: `projeto_final/aplicacao/prompts.md`. Entrega da etapa 2: `projeto_final/quipo_etapa2.zip`.

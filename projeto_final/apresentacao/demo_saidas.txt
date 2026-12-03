@@ -1,5 +1,5 @@
 Saídas reais da demonstração (compilador/demo.sh; os mesmos comandos da seção 3 do roteiro)
-Gerado em 02/12/2026 01:03 com Python 3.14.6 e Apple clang version 21.0.0 (clang-2100.1.1.101)
+Gerado em 02/12/2026 09:40 com Python 3.14.6 e Apple clang version 21.0.0 (clang-2100.1.1.101)
 Pasta: projeto_final/compilador. Os arquivos temporários ficam em /tmp/quipo_demo_sh (apagada no fim).
 Na seção 3 do roteiro, feita à mão, a pasta é D=/tmp/quipo_demo; as saídas são as mesmas.
 A IR mostra o triplo da máquina onde foi gerada (aqui, arm64-apple-darwin).
@@ -29,6 +29,50 @@ Passos:
   ./demo.sh 10  Erros de execução: exige, faixa e pilha esgotada (item f)
   ./demo.sh 11  Todos os exemplos: python3 testar.py (fechamento e ponto extra)
   ./demo.sh 12  Extra: programa pedido na hora (quadrados de 1 a 10)
+
+Testes com nome (./demo.sh NOME; vários nomes rodam em sequência):
+
+  Geral (itens b e c)
+    ambiente                       confere python3 e clang e lista os passos e os testes
+    ir                             LLVM IR impressa: faixa, curto-circuito, exige e estouro (b, c.III)
+    saida-padrao                   o erro de compilação sai na SAÍDA PADRÃO, com código 1 (c.II)
+    entrada-padrao                 o fonte vem da ENTRADA PADRÃO, nunca de argumento (c.I)
+    erro-lexico                    erros léxicos, vários de uma vez, cada um com a linha
+    erro-sintatico                 erros sintáticos (para no primeiro), com a linha
+    erro-semantico                 erro semântico: argumento texto em parâmetro inteiro
+    varios-erros                   vários erros semânticos de uma vez, sem cascata
+    erro-execucao                  erros de execução: exige, faixa e pilha esgotada
+    todos                          python3 testar.py: os 128 exemplos (cerca de 30 s)
+    pedido                         programa pedido na hora: quadrados de 1 a 10
+
+  Iniciante (item d): declaração, operadores, entrada e saída, tipos
+    iniciante                      o nível inteiro: acerto e os quatro erros abaixo, em sequência
+    iniciante-acerto               todos os tipos e operadores, com entrada e saída
+    iniciante-erro-lexico          % no lugar de resto
+    iniciante-erro-sintatico       comparação encadeada (a < b <= c)
+    iniciante-erro-semantico       real guardado em inteiro
+    iniciante-erro-execucao        divisão por zero (compila; para ao executar)
+    iniciante-operadores           relacionais e lógicos, precedência e curto-circuito
+
+  Intermediário (item e): atribuição, condicional e repetição
+    intermediario                  o nível inteiro: acerto e os quatro erros abaixo, em sequência
+    intermediario-acerto           durante, quando, conte, conforme e basta
+    intermediario-erro-lexico      && no lugar de .e.
+    intermediario-erro-sintatico   bloco << sem o >>
+    intermediario-erro-semantico   condição que não é lógica
+    intermediario-erro-execucao    índice fora da faixa da fileira
+
+  Avançado (item f): receitas, tipos básicos e derivados, local e global
+    avancado                       o nível inteiro: acerto e os quatro erros abaixo, em sequência
+    avancado-acerto                receitas com muda, contratos, fatia e conforme
+    avancado-erro-lexico           := no lugar de recebe
+    avancado-erro-sintatico        parâmetros entre parênteses
+    avancado-erro-semantico        escopo: receita usa global declarada depois dela
+    avancado-erro-execucao         exige não atendido na chamada
+    avancado-escopo                globais, locais e constantes; local escondendo global
+
+  Qualquer exemplo: ./demo.sh exemplo exemplos/<nível>/<ok|erro>/<nome>
+  Só um nível no testar.py: python3 testar.py iniciante (ou intermediario, avancado, especificacao)
 
 Fim da demonstração.
 
@@ -70,7 +114,7 @@ $ cat -n exemplos/iniciante/ok/08_todos_os_tipos_e_operadores.qpo
     31	
     32	# ---- operadores relacionais e lógicos
     33	mostre["maior de idade: ", idade >= 18, "  é 30: ", idade = 30, "  não é 30: ", idade ~= 30]
-    34	mostre["entre 18 e 65: ", idade > 17 .e. idade < 66, "  extremos: ", idade < 18 .ou. idade > 65]
+    34	mostre["entre 18 e 65: ", idade >= 18 .e. idade <= 65, "  extremos: ", idade < 18 .ou. idade > 65]
     35	mostre["inativo: ", .não. ativo, "  nome antes de M: ", nome < "M"]
     36	
     37	# ---- saída de fileira e ficha, campo a campo, e nativas
@@ -810,6 +854,434 @@ Soma: 385  Média: 38.50
 código: 0
 
 Fim da demonstração.
+
+Testes com nome que não são um passo numerado (os erros de cada nível e alguns extras; os acertos são os passos 1, 2 e 3).
+Os outros nomes rodam um passo acima: ./demo.sh lista mostra qual.
+
+===================================================================== ./demo.sh entrada-padrao
+
+ [entrada-padrao] o fonte vem da ENTRADA PADRÃO, nunca de argumento (c.I) 
+
+$ ./quipo exemplos/iniciante/ok/01_tipos_basicos.qpo
+uso: ./quipo [-o nome] < programa.qpo
+código: 2
+
+  >> arquivo como argumento não é aceito: o fonte vem sempre da entrada padrão
+
+$ ./quipo -o /tmp/quipo_demo_sh/tipos < exemplos/iniciante/ok/01_tipos_basicos.qpo > /dev/null
+código: 0
+
+$ cat exemplos/iniciante/ok/01_tipos_basicos.qpo | ./quipo -o /tmp/quipo_demo_sh/tipos > /dev/null
+código: 0
+
+$ printf 'mostre["lido da entrada padrão"]\n' | ./quipo -o /tmp/quipo_demo_sh/digitado > /dev/null
+código: 0
+
+$ /tmp/quipo_demo_sh/digitado
+lido da entrada padrão
+código: 0
+
+  >> < arquivo, cat | e printf |: os três chegam ao compilador pela entrada padrão
+
+
+===================================================================== ./demo.sh iniciante-erro-lexico
+
+ [iniciante-erro-lexico] % no lugar de resto 
+
+$ cat -n exemplos/iniciante/erro/01_lexico_operador_porcento.qpo
+     1	# Separação de lotes: o resto da divisão na Quipo é a palavra 'resto', não '%'
+     2	pecas é inteiro vale 50
+     3	lote é inteiro vale 8
+     4	sobra é inteiro vale pecas % lote
+     5	mostre["Sobram ", sobra, " peças"]
+
+$ ./quipo < exemplos/iniciante/erro/01_lexico_operador_porcento.qpo
+Erro léxico na linha 4: '%' não existe na Quipo; use resto
+código: 1
+
+  >> saída esperada (o testar.py confere): Erro léxico na linha 4: '%' não existe na Quipo; use resto 
+
+
+===================================================================== ./demo.sh iniciante-erro-sintatico
+
+ [iniciante-erro-sintatico] comparação encadeada (a < b <= c) 
+
+$ cat -n exemplos/iniciante/erro/07_sintatico_comparacao_encadeada.qpo
+     1	# Validação de nota: comparações não se encadeiam
+     2	nota é real vale pegue_real[]
+     3	valida é logico vale 0 <= nota <= 10
+     4	mostre["Nota válida? ", valida]
+
+$ ./quipo < exemplos/iniciante/erro/07_sintatico_comparacao_encadeada.qpo
+Erro sintático na linha 3: '<=' inesperado: comparações não se encadeiam; use a < b .e. b < c
+código: 1
+
+  >> saída esperada (o testar.py confere): Erro sintático na linha 3: '<=' inesperado: comparações não se encadeiam; use a < b .e. b < c 
+
+
+===================================================================== ./demo.sh iniciante-erro-semantico
+
+ [iniciante-erro-semantico] real guardado em inteiro 
+
+$ cat -n exemplos/iniciante/erro/09_semantico_tipo_incompativel.qpo
+     1	# Média de pontos: '/' sempre dá real, que não cabe numa variável inteira
+     2	pontos é inteiro vale 17
+     3	jogos é inteiro vale 4
+     4	media é inteiro vale pontos / jogos
+     5	mostre["Média: ", media]
+
+$ ./quipo < exemplos/iniciante/erro/09_semantico_tipo_incompativel.qpo
+Erro semântico na linha 4: um real não vira inteiro sozinho; use inteiro_de[...] ou arredonde[...]
+código: 1
+
+  >> saída esperada (o testar.py confere): Erro semântico na linha 4: um real não vira inteiro sozinho; use inteiro_de[...] ou arredonde[...] 
+
+
+===================================================================== ./demo.sh iniciante-erro-execucao
+
+ [iniciante-erro-execucao] divisão por zero (compila; para ao executar) 
+
+$ cat -n exemplos/iniciante/ok/11_erro_execucao_divisao.qpo
+     1	# Termina com erro de execução: divisão inteira por zero (o 0 só é conhecido na execução)
+     2	total é inteiro vale pegue_inteiro[]
+     3	pessoas é inteiro vale pegue_inteiro[]
+     4	mostre["Cada um recebe ", total quociente pessoas]
+     5	mostre["não chega aqui"]
+
+$ ./quipo -o /tmp/quipo_demo_sh/11_erro_execucao_divisao < exemplos/iniciante/ok/11_erro_execucao_divisao.qpo > /dev/null
+código: 0
+
+$ cat exemplos/iniciante/ok/11_erro_execucao_divisao.in
+100 0
+
+$ /tmp/quipo_demo_sh/11_erro_execucao_divisao < exemplos/iniciante/ok/11_erro_execucao_divisao.in
+Erro de execução na linha 4: divisão por zero
+código: 1
+
+  >> saída esperada (o testar.py confere): Erro de execução na linha 4: divisão por zero 
+
+
+===================================================================== ./demo.sh iniciante-operadores
+
+ [iniciante-operadores] relacionais e lógicos, precedência e curto-circuito 
+
+$ cat -n exemplos/iniciante/ok/03_relacionais_e_logicos.qpo
+     1	# Análise de crédito: operadores de comparação e lógicos
+     2	# < <= > >= = ~=   e   .e. .ou. .nao.
+     3	
+     4	renda é real vale 3500.0
+     5	divida é real vale 1200.5
+     6	idade é inteiro vale 17
+     7	nome é texto vale "Bruno"
+     8	cadastrado é logico vale verdade
+     9	
+    10	# comparações entre números (inteiro com real é aceito)
+    11	mostre["renda > divida: ", renda > divida]
+    12	mostre["renda < divida: ", renda < divida]
+    13	mostre["renda >= 3500: ", renda >= 3500, "  divida <= 1200: ", divida <= 1200]
+    14	mostre["idade >= 18: ", idade >= 18, "  idade <= 17: ", idade <= 17]
+    15	mostre["idade = 17: ", idade = 17, "  idade ~= 17: ", idade ~= 17, "  idade = 17.0: ", idade = 17.0]
+    16	
+    17	# textos são comparados pelo conteúdo, na ordem dos bytes ('Z' vem antes de 'a')
+    18	mostre["textos: ", nome = "Bruno", " ", nome ~= "bruno", " ", "Ana" < "Bruno", " ", "abc" >= "abd", " ", "Zeca" > "ana"]
+    19	
+    20	# lógicos podem ser comparados com = e ~=
+    21	mostre["cadastrado = verdade: ", cadastrado = verdade]
+    22	
+    23	# precedência: comparações, depois .nao., depois .e., por último .ou.
+    24	maior é logico vale idade >= 18
+    25	aprovado é logico vale maior .e. renda > 2 * divida .ou. cadastrado .e. .nao. maior
+    26	mostre["maior de idade: ", maior, "  aprovado: ", aprovado]
+    27	mostre["verdade .ou. verdade .e. mentira = ", verdade .ou. verdade .e. mentira]
+    28	mostre["(verdade .ou. verdade) .e. mentira = ", (verdade .ou. verdade) .e. mentira]
+    29	
+    30	# .nao. a > b vale .nao. (a > b); depois de '=' a negação vai entre parênteses
+    31	mostre[.nao. renda > divida, " ", .nao. (maior .ou. cadastrado), " ", maior = (.nao. cadastrado)]
+    32	mostre[".não. maior: ", .não. maior]
+    33	
+    34	# curto-circuito: o lado direito não é avaliado (não há divisão por zero)
+    35	zero é inteiro vale 0
+    36	mostre["e: ", zero ~= 0 .e. 10 quociente zero > 1]
+    37	mostre["ou: ", zero = 0 .ou. 10 quociente zero > 1]
+
+$ ./quipo -o /tmp/quipo_demo_sh/03_relacionais_e_logicos < exemplos/iniciante/ok/03_relacionais_e_logicos.qpo > /dev/null
+código: 0
+
+$ /tmp/quipo_demo_sh/03_relacionais_e_logicos
+renda > divida: verdade
+renda < divida: mentira
+renda >= 3500: verdade  divida <= 1200: mentira
+idade >= 18: mentira  idade <= 17: verdade
+idade = 17: verdade  idade ~= 17: mentira  idade = 17.0: verdade
+textos: verdade verdade verdade mentira mentira
+cadastrado = verdade: verdade
+maior de idade: mentira  aprovado: verdade
+verdade .ou. verdade .e. mentira = verdade
+(verdade .ou. verdade) .e. mentira = mentira
+mentira mentira verdade
+.não. maior: verdade
+e: mentira
+ou: verdade
+código: 0
+
+  >> saída esperada (o testar.py confere): renda > divida: verdade renda < divida: mentira renda >= 3500: verdade  divida <= 1200: mentira idade >= 18: mentira  idade <= 17: verdade idade = 17:
+
+
+===================================================================== ./demo.sh intermediario-erro-lexico
+
+ [intermediario-erro-lexico] && no lugar de .e. 
+
+$ cat -n exemplos/intermediario/erro/01_lexico_e_comercial.qpo
+     1	# conta adolescentes numa lista: o 'e' lógico foi escrito '&&' (na Quipo é .e.)
+     2	quantos é inteiro
+     3	conte i em 1 até 5 <<
+     4	    idade é inteiro vale pegue_inteiro[]
+     5	    quando idade >= 13 && idade <= 19 <<
+     6	        quantos recebe quantos + 1
+     7	    >>
+     8	>>
+     9	mostre[quantos]
+
+$ ./quipo < exemplos/intermediario/erro/01_lexico_e_comercial.qpo
+Erro léxico na linha 5: '&&' não existe na Quipo; use .e.
+código: 1
+
+  >> saída esperada (o testar.py confere): Erro léxico na linha 5: '&&' não existe na Quipo; use .e. 
+
+
+===================================================================== ./demo.sh intermediario-erro-sintatico
+
+ [intermediario-erro-sintatico] bloco << sem o >> 
+
+$ cat -n exemplos/intermediario/erro/03_sintatico_bloco_sem_fechar.qpo
+     1	# soma de 1 até 10: o bloco do conte não foi fechado
+     2	total é inteiro
+     3	conte i em 1 até 10 <<
+     4	    total recebe total + i
+     5	mostre["Total: ", total]
+
+$ ./quipo < exemplos/intermediario/erro/03_sintatico_bloco_sem_fechar.qpo
+Erro sintático na linha 5: o programa terminou antes do esperado: o bloco aberto com '<<' na linha 3 não foi fechado com '>>'
+código: 1
+
+  >> saída esperada (o testar.py confere): Erro sintático na linha 5: o programa terminou antes do esperado: o bloco aberto com '<<' na linha 3 não foi fechado com '>>' 
+
+
+===================================================================== ./demo.sh intermediario-erro-semantico
+
+ [intermediario-erro-semantico] condição que não é lógica 
+
+$ cat -n exemplos/intermediario/erro/07_semantico_condicao_nao_logica.qpo
+     1	# contagem regressiva: a condição do durante é um número, não um lógico
+     2	n é inteiro vale 5
+     3	durante n <<
+     4	    mostre[n]
+     5	    n recebe n - 1
+     6	>>
+
+$ ./quipo < exemplos/intermediario/erro/07_semantico_condicao_nao_logica.qpo
+Erro semântico na linha 3: a condição precisa ser lógica (um número não é verdadeiro nem falso)
+código: 1
+
+  >> saída esperada (o testar.py confere): Erro semântico na linha 3: a condição precisa ser lógica (um número não é verdadeiro nem falso) 
+
+
+===================================================================== ./demo.sh intermediario-erro-execucao
+
+ [intermediario-erro-execucao] índice fora da faixa da fileira 
+
+$ cat -n exemplos/intermediario/ok/11_erro_execucao_indice.qpo
+     1	# Termina com erro de execução: o conte vai até 6, mas a fileira só tem as posições 1 até 5
+     2	notas é fileira 1 até 5 de inteiro
+     3	conte i em 1 até 6 <<
+     4	    notas@i recebe pegue_inteiro[]
+     5	    mostre["nota ", i, ": ", notas@i]
+     6	>>
+     7	mostre["não chega aqui"]
+
+$ ./quipo -o /tmp/quipo_demo_sh/11_erro_execucao_indice < exemplos/intermediario/ok/11_erro_execucao_indice.qpo > /dev/null
+código: 0
+
+$ cat exemplos/intermediario/ok/11_erro_execucao_indice.in
+7 8 9 6 10 5
+
+$ /tmp/quipo_demo_sh/11_erro_execucao_indice < exemplos/intermediario/ok/11_erro_execucao_indice.in
+nota 1: 7
+nota 2: 8
+nota 3: 9
+nota 4: 6
+nota 5: 10
+Erro de execução na linha 4: índice 6 fora da faixa 1 até 5 da fileira 'notas'
+código: 1
+
+  >> saída esperada (o testar.py confere): nota 1: 7 nota 2: 8 nota 3: 9 nota 4: 6 nota 5: 10 Erro de execução na linha 4: índice 6 fora da faixa 1 até 5 da fileira 'notas' 
+
+
+===================================================================== ./demo.sh avancado-erro-lexico
+
+ [avancado-erro-lexico] := no lugar de recebe 
+
+$ cat -n exemplos/avancado/erro/23_lexico_atribuicao_de_pascal.qpo
+     1	# Erro léxico: ':=' (do Pascal) não existe na Quipo; a atribuição é 'recebe'
+     2	receita fatorial usa n é inteiro dá inteiro <<
+     3	    r é inteiro vale 1                       # variável local da receita
+     4	    conte i em 2 até n <<
+     5	        r := r * i
+     6	    >>
+     7	    devolva r
+     8	>>
+     9	
+    10	mostre["5! = ", fatorial[5]]
+
+$ ./quipo < exemplos/avancado/erro/23_lexico_atribuicao_de_pascal.qpo
+Erro léxico na linha 5: ':=' não existe na Quipo; a atribuição é feita com recebe
+código: 1
+
+  >> saída esperada (o testar.py confere): Erro léxico na linha 5: ':=' não existe na Quipo; a atribuição é feita com recebe 
+
+
+===================================================================== ./demo.sh avancado-erro-sintatico
+
+ [avancado-erro-sintatico] parâmetros entre parênteses 
+
+$ cat -n exemplos/avancado/erro/02_sintatico_parametros_entre_parenteses.qpo
+     1	# Erro sintático: os parâmetros não vão entre parênteses
+     2	receita soma usa (a é inteiro, b é inteiro) dá inteiro <<
+     3	    devolva a + b
+     4	>>
+     5	
+     6	mostre[soma[2, 3]]
+
+$ ./quipo < exemplos/avancado/erro/02_sintatico_parametros_entre_parenteses.qpo
+Erro sintático na linha 2: os parâmetros vêm depois de 'usa', sem parênteses: receita soma usa NOME é TIPO, NOME é TIPO dá TIPO << ... >>
+código: 1
+
+  >> saída esperada (o testar.py confere): Erro sintático na linha 2: os parâmetros vêm depois de 'usa', sem parênteses: receita soma usa NOME é TIPO, NOME é TIPO dá TIPO << ... >> 
+
+
+===================================================================== ./demo.sh avancado-erro-semantico
+
+ [avancado-erro-semantico] escopo: receita usa global declarada depois dela 
+
+$ cat -n exemplos/avancado/erro/12_semantico_global_declarada_depois.qpo
+     1	# Erro semântico: a receita só enxerga as globais declaradas antes dela no texto
+     2	receita aplica usa valor é real dá real <<
+     3	    devolva valor * fator
+     4	>>
+     5	
+     6	fator é real vale 1.5
+     7	mostre[aplica[10.0]]
+
+$ ./quipo < exemplos/avancado/erro/12_semantico_global_declarada_depois.qpo
+Erro semântico na linha 3: 'fator' é usado antes de ser declarado (linha 6); uma receita só enxerga as globais declaradas antes dela
+código: 1
+
+  >> saída esperada (o testar.py confere): Erro semântico na linha 3: 'fator' é usado antes de ser declarado (linha 6); uma receita só enxerga as globais declaradas antes dela 
+
+
+===================================================================== ./demo.sh avancado-erro-execucao
+
+ [avancado-erro-execucao] exige não atendido na chamada 
+
+$ cat -n exemplos/avancado/ok/08_erro_execucao_exigencia.qpo
+     1	# Termina com erro de execução: a exigência de 'raiz_inteira' não é atendida.
+     2	receita raiz_inteira usa n é inteiro dá inteiro exige n >= 0 <<
+     3	    r é inteiro vale 0
+     4	    durante (r + 1) * (r + 1) <= n <<
+     5	        r recebe r + 1
+     6	    >>
+     7	    devolva r
+     8	>>
+     9	
+    10	mostre[raiz_inteira[17]]
+    11	mostre[raiz_inteira[100]]
+    12	x é inteiro vale pegue_inteiro[]
+    13	mostre[raiz_inteira[x]]
+    14	mostre["não chega aqui"]
+
+$ ./quipo -o /tmp/quipo_demo_sh/08_erro_execucao_exigencia < exemplos/avancado/ok/08_erro_execucao_exigencia.qpo > /dev/null
+código: 0
+
+$ cat exemplos/avancado/ok/08_erro_execucao_exigencia.in
+-5
+
+$ /tmp/quipo_demo_sh/08_erro_execucao_exigencia < exemplos/avancado/ok/08_erro_execucao_exigencia.in
+4
+10
+Erro de execução na linha 13: exigência de 'raiz_inteira' não atendida
+código: 1
+
+  >> saída esperada (o testar.py confere): 4 10 Erro de execução na linha 13: exigência de 'raiz_inteira' não atendida 
+
+
+===================================================================== ./demo.sh avancado-escopo
+
+ [avancado-escopo] globais, locais e constantes; local escondendo global 
+
+$ cat -n exemplos/avancado/ok/06_globais_e_locais.qpo
+     1	# Variáveis globais lidas e alteradas por receitas, constantes global e local,
+     2	# local escondendo global e parâmetro com o nome de uma global declarada depois.
+     3	# Tudo é declarado antes de ser usado.
+     4	contador é inteiro vale 0
+     5	saldo é real vale 100.0
+     6	LIMITE é real fixo em 50.0
+     7	
+     8	receita mostra_contador <<
+     9	    mostre["contador = ", contador]
+    10	>>
+    11	mostra_contador[]                      # a global já existe, com o valor que recebeu
+    12	
+    13	receita registra usa valor é real <<
+    14	    contador recebe contador + 1        # altera a global
+    15	    saldo recebe saldo - valor
+    16	>>
+    17	
+    18	receita mostra_local <<
+    19	    contador é inteiro vale 99          # local esconde a global
+    20	    TAXA é real fixo em 0.5             # constante local
+    21	    mostre["local: ", contador, ", taxa ", TAXA]
+    22	>>
+    23	
+    24	receita pode_sacar usa valor é real dá logico <<
+    25	    devolva valor <= LIMITE .e. valor <= saldo
+    26	>>
+    27	
+    28	receita mais_contador usa total é inteiro dá inteiro <<
+    29	    devolva total + contador            # 'total' é o parâmetro
+    30	>>
+    31	
+    32	registra[30.0]
+    33	registra[12.5]
+    34	mostra_contador[]
+    35	mostre["saldo ", saldo]
+    36	mostra_local[]
+    37	mostre["global depois: ", contador]
+    38	mostre[pode_sacar[40.0], " ", pode_sacar[60], " ", pode_sacar[50]]
+    39	total é inteiro vale 7
+    40	mostre["total + contador = ", mais_contador[total]]
+    41	quando verdade <<
+    42	    saldo é texto vale "escondido"     # local do bloco esconde a global
+    43	    mostre["no bloco: ", saldo]
+    44	>>
+    45	mostre["fora do bloco: ", saldo]
+
+$ ./quipo -o /tmp/quipo_demo_sh/06_globais_e_locais < exemplos/avancado/ok/06_globais_e_locais.qpo > /dev/null
+código: 0
+
+$ /tmp/quipo_demo_sh/06_globais_e_locais
+contador = 0
+contador = 2
+saldo 57.50
+local: 99, taxa 0.50
+global depois: 2
+verdade mentira verdade
+total + contador = 9
+no bloco: escondido
+fora do bloco: 57.50
+código: 0
+
+  >> saída esperada (o testar.py confere): contador = 0 contador = 2 saldo 57.50 local: 99, taxa 0.50 global depois: 2 verdade mentira verdade total + contador = 9 no bloco: escondido fora do b
+
 
 ===================================================================== IR completa do mini.qpo (passo 4)
 $ ./quipo -o /tmp/quipo_demo_ir/mini < /tmp/quipo_demo_ir/mini.qpo

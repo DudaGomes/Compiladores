@@ -1,6 +1,6 @@
 # Cola da apresentação: compilador Quipo (Etapa 2)
 
-**Antes de entrar:** copiar `compilador` para `~/Desktop/compilador_quipo` e apresentar de lá (o HD externo é lento e já desmontou); `cd ~/Desktop/compilador_quipo`, depois `./demo.sh 0` e `python3 testar.py` → `Total: 128 exemplos, 0 falha(s).` (cerca de 30 s). **Durante:** `./demo.sh N` roda o passo N e volta ao prompt. Especificação = a entregue, de 28 páginas.
+**Antes de entrar:** `cd ~/Projetos/Compiladores && git pull && cd projeto_final/compilador`, depois `./demo.sh 0` e `python3 testar.py` → `Total: 128 exemplos, 0 falha(s).` (cerca de 30 s). **Durante:** `./demo.sh N` ou `./demo.sh NOME` roda um teste e volta ao prompt (um nível inteiro ou vários nomes pausam com Enter). Especificação = a entregue, de 28 páginas.
 
 ## Ordem e quem fala (cerca de 15 min)
 
@@ -8,14 +8,16 @@
 |---|---|---|---|---|
 | 0:00 | Maria Eduarda | abertura | — | `README.md` (diagrama) · `quipo.py` `compila_fonte` 67 |
 | 1:00 | Maria Eduarda | **a** regras | — | `QuipoLexer.g4` 15–58, 98, 102–104, 120–140 · `QuipoParser.g4` 12, 50–60, 141–197 · `docs/regras.md` §3 · `fase3_semantica.py` `conforme` 609 |
-| 4:00 | Pedro | **b** tradução | `./demo.sh 4` | `docs/traducao.md` §0–2 · `fase4_gerador_llvm.py` `v_logica` 660, `conte` 429 |
-| 6:30 | Pedro | **c** linha de comando | `./demo.sh 5` | `quipo.py` `main` 194 (stdin 201, `print(msg)` 209, IR 223), `gera_executavel` 155 · `README.md` §1–3 |
-| 8:30 | Maria Eduarda | **d** iniciante | `./demo.sh 1`, `6` | `exemplos/iniciante` |
-| 10:30 | Pedro | **e** intermediário | `./demo.sh 2`, `7` | `exemplos/intermediario` |
-| 12:00 | Maria Eduarda | **f** avançado | `./demo.sh 3`, `8`, `9`, `10` | `exemplos/avancado` |
-| 14:00 | Pedro | fechamento + ponto extra | `./demo.sh 11` | tabela abaixo · `docs/mapa_do_codigo.md` |
+| 4:00 | Pedro | **b** tradução | `ir` (4) | `docs/traducao.md` §0–2 · `fase4_gerador_llvm.py` `v_logica` 660, `conte` 429 |
+| 6:30 | Pedro | **c** linha de comando | `saida-padrao` (5) | `quipo.py` `main` 194 (stdin 201, `print(msg)` 209, IR 223), `gera_executavel` 155 · `README.md` §1–3 |
+| 8:30 | Maria Eduarda | **d** iniciante | `iniciante` (1 e os 4 erros) | `exemplos/iniciante` |
+| 10:30 | Pedro | **e** intermediário | `intermediario` (2 e os 4 erros) | `exemplos/intermediario` |
+| 12:00 | Maria Eduarda | **f** avançado | `avancado` (3 e os 4 erros), `9`, `10` | `exemplos/avancado` |
+| 14:00 | Pedro | fechamento + ponto extra | `todos` (11) | tabela abaixo · `docs/mapa_do_codigo.md` |
 
-Passos: 1 iniciante ok · 2 intermediário ok · 3 avançado ok (`muda`, contratos, fatia, `conforme`) · 4 IR · 5 erro na saída padrão · 6 léxico · 7 sintático · 8 semântico · 9 vários erros sem cascata · 10 erros de execução (`exige`, faixa, pilha esgotada) · 11 `testar.py` · 12 programa na hora. Cortar primeiro o 9 e o fim do 3.
+Passos (`./demo.sh N`): 1 iniciante ok · 2 intermediário ok · 3 avançado ok (`muda`, contratos, fatia, `conforme`) · 4 IR · 5 erro na saída padrão · 6 léxico · 7 sintático · 8 semântico · 9 vários erros sem cascata · 10 erros de execução (`exige`, faixa, pilha esgotada) · 11 `testar.py` · 12 programa na hora. Cortar primeiro o 9 e o fim do 3.
+
+**Nomes (`./demo.sh NOME`; `lista` mostra todos; acento não importa):** `entrada-padrao` · `ir` 4 · `saida-padrao` 5 · `erro-lexico` 6 · `erro-sintatico` 7 · `erro-semantico` 8 · `varios-erros` 9 · `erro-execucao` 10 · `todos` 11 · `pedido` 12 · `iniciante`/`intermediario`/`avancado` = nível inteiro · `NIVEL-acerto`, `NIVEL-erro-lexico`, `-erro-sintatico`, `-erro-semantico`, `-erro-execucao` · `operadores` · `escopo` · `exemplo exemplos/…/nome`.
 
 ## Comandos essenciais
 

@@ -32,25 +32,22 @@ Os caminhos são relativos a `projeto_final/compilador/`. Os números de linha f
 
 ## 0. Antes de entrar na sala (15 minutos antes)
 
-**Primeiro, copiar a pasta para o disco interno e apresentar a partir da cópia.** O HD externo
-("HD duda") já desmontou sozinho durante a preparação e nele tudo fica mais lento. Conferir que o HD
-está montado e copiar:
+**Apresentar da pasta do clone do repositório, no disco interno:**
 
 ```
-ls "/Volumes/HD duda"
-rm -rf ~/Desktop/compilador_quipo
-cp -R "/Volumes/HD duda/analisador/projeto_final/compilador" ~/Desktop/compilador_quipo
-cd ~/Desktop/compilador_quipo
+cd ~/Projetos/Compiladores
+git pull
+cd projeto_final/compilador
 ```
 
-A cópia serve só para apresentar: correções pedidas pelo professor depois da apresentação vão para
-a pasta original no HD, que é a que entra no ZIP. Depois:
+O `git pull` garante a última versão da `main` (a do GitHub). As correções pedidas pelo professor
+depois da apresentação são feitas nesta mesma pasta, que é a que entra no ZIP. Depois:
 
-1. Conferir a cópia: `ls ~/Desktop/compilador_quipo/demo.sh` deve existir.
+1. Conferir a pasta: `ls demo.sh quipo` deve listar os dois.
 2. Abrir o **Terminal**, aumentar a fonte (`Cmd +` três vezes) e, na pasta da cópia, rodar
-   `./demo.sh 0` (confere `python3` e `clang` e lista os passos) e `python3 testar.py`, conferindo a
+   `./demo.sh 0` (confere `python3` e `clang` e lista os passos e os testes com nome) e `python3 testar.py`, conferindo a
    última linha: `Total: 128 exemplos, 0 falha(s).` (cerca de 30 s).
-3. Abrir no editor (VS Code ou outro), **a partir da cópia**, só estas abas, nesta ordem:
+3. Abrir no editor (VS Code ou outro), a partir desta pasta, só estas abas, nesta ordem:
    `README.md`, `gramatica/QuipoLexer.g4`, `gramatica/QuipoParser.g4`, `docs/regras.md`,
    `docs/traducao.md`, `quipo.py`, `fase3_semantica.py`, `fase4_gerador_llvm.py`,
    `ambiente_execucao.c` e `docs/mapa_do_codigo.md`. O resto se abre na hora com `Cmd+P`.
@@ -68,7 +65,35 @@ sequência, parando em "Enter para continuar"; `./demo.sh 6-` faz o mesmo a part
 passo 12 (programa pedido na hora) só roda com `./demo.sh 12`. Cada passo mostra o comando antes
 de executá-lo (o professor vê exatamente o que rodou), o código de saída e linhas `>>` com o que
 apontar. Os arquivos temporários ficam em `/tmp/quipo_demo_sh` e são apagados no fim. Funciona de
-qualquer pasta (`~/Desktop/compilador_quipo/demo.sh 4` também serve).
+qualquer pasta (`~/Projetos/Compiladores/projeto_final/compilador/demo.sh 4` também serve).
+
+**Testes com nome:** cada passo e cada erro de cada nível também tem um nome, para escolher na hora
+o que o professor pedir: `./demo.sh erro-sintatico` (= passo 7), `./demo.sh avancado-erro-lexico`,
+`./demo.sh iniciante` (acerto e os quatro tipos de erro do nível, em sequência, com "Enter para
+continuar" entre eles). Maiúsculas, acentos, `_` e espaço não importam (`./demo.sh erro sintatico`
+e `./demo.sh "Erro Sintático"` também servem), e vários nomes rodam um depois do outro, também com
+pausa entre eles. `./demo.sh lista` mostra todos os nomes; `./demo.sh exemplo
+exemplos/avancado/ok/05_recursao` mostra e roda qualquer um dos 128 exemplos.
+
+| Nome | O que mostra | Item |
+|---|---|---|
+| `ambiente` (passo 0) | confere `python3` e `clang` e lista passos e nomes | — |
+| `entrada-padrao` | o fonte vem da entrada padrão (`./quipo arquivo` é recusado) | c.I |
+| `ir` (4) · `saida-padrao` (5) | IR impressa · erro na saída padrão, código 1 | b, c.II, c.III |
+| `erro-lexico` (6) · `erro-sintatico` (7) · `erro-semantico` (8) | um passo de cada tipo de erro | d, e, f |
+| `varios-erros` (9) · `erro-execucao` (10) | sem cascata · `exige`, faixa, pilha esgotada | f |
+| `todos` (11) · `pedido` (12) | `testar.py` · programa pedido na hora | fechamento |
+| `iniciante` · `intermediario` · `avancado` | o nível inteiro: acerto + léxico + sintático + semântico + execução | d, e, f |
+| `NIVEL-acerto` | o programa correto do nível (passos 1, 2 e 3) | d, e, f |
+| `NIVEL-erro-lexico`, `-erro-sintatico`, `-erro-semantico`, `-erro-execucao` | um exemplo daquele erro no nível (troque NIVEL por `iniciante`, `intermediario` ou `avancado`) | d, e, f |
+| `iniciante-operadores` · `avancado-escopo` | relacionais, lógicos e precedência · globais, locais e constantes | d · f |
+
+Os exemplos de cada nome: iniciante `%` no lugar de `resto` · comparação encadeada · real em
+inteiro · divisão por zero; intermediário `&&` · bloco sem `>>` · condição não lógica · índice fora
+da faixa; avançado `:=` · parâmetros entre parênteses · receita usando global declarada depois
+dela (escopo) · `exige` não atendido. Apelidos: `sintaxe` = `erro-sintatico`, `escopo` =
+`avancado-escopo`, `operadores` = `iniciante-operadores`, `NIVEL-ok` = `NIVEL-acerto`,
+`NIVEL-sintatico` = `NIVEL-erro-sintatico`.
 
 | Passo | O que mostra | Item |
 |---|---|---|
@@ -250,7 +275,10 @@ operadores; dois corretos param de propósito com erro de execução (`09`, faix
 `./demo.sh 6` (erros léxicos: `&&`, depois `%` e `==` no mesmo programa, os dois listados, e `1e-6`,
 com a mensagem citada na especificação).
 
-**Se pedirem mais erros léxicos do iniciante:** `./quipo < exemplos/iniciante/erro/01_lexico_operador_porcento.qpo`
+**Para mostrar o nível inteiro de uma vez:** `./demo.sh iniciante` (acerto, léxico, sintático,
+semântico e execução). **Operadores e precedência:** `./demo.sh operadores`.
+
+**Se pedirem mais erros léxicos do iniciante:** `./demo.sh iniciante-erro-lexico`, ou `./quipo < exemplos/iniciante/erro/01_lexico_operador_porcento.qpo`
 (`%`), `02_lexico_texto_sem_fechar`, `04_lexico_igual_duplo` e `24_lexico_ponto_e_virgula`.
 
 ### 2.6 Item e) Exemplos intermediários (Pedro, 1 min 30 s)
@@ -263,7 +291,9 @@ encerra um laço com `basta quando`."
 **Executar** `./demo.sh 2` e `./demo.sh 7` (erros sintáticos: bloco sem `>>`, com a linha em que o
 `<<` foi aberto; `if` de outra linguagem; `x = 5`).
 
-**Se pedirem mais erros léxicos do intermediário:** `exemplos/intermediario/erro/17_lexico_diferente_de_c.qpo`
+**Para mostrar o nível inteiro de uma vez:** `./demo.sh intermediario`.
+
+**Se pedirem mais erros léxicos do intermediário:** `./demo.sh intermediario-erro-lexico`, ou `exemplos/intermediario/erro/17_lexico_diferente_de_c.qpo`
 (`!=`) e `18_lexico_ou_de_c.qpo` (`||`).
 
 ### 2.7 Item f) Exemplos avançados (Maria Eduarda, 2 min)
@@ -283,7 +313,11 @@ semânticos de uma vez, cada um com a sua linha, e nenhuma cascata) e `./demo.sh
 execução: `exige` com a linha da chamada, valor fora da faixa, que some com `2> /dev/null` porque vai
 para a saída de erro, e recursão sem fim, que para com "pilha esgotada").
 
-**Se pedirem mais erros léxicos do avançado:** `exemplos/avancado/erro/23_lexico_atribuicao_de_pascal.qpo`
+**Para mostrar o nível inteiro de uma vez:** `./demo.sh avancado`. **Global e local:**
+`./demo.sh escopo` (`06_globais_e_locais`: receita alterando global, local escondendo global,
+constantes); o erro de escopo é `./demo.sh avancado-erro-semantico`.
+
+**Se pedirem mais erros léxicos do avançado:** `./demo.sh avancado-erro-lexico`, ou `exemplos/avancado/erro/23_lexico_atribuicao_de_pascal.qpo`
 (`:=`), `24_lexico_faixa_com_ponto_ponto.qpo` (`..`) e `25_lexico_escape_invalido.qpo` (`\s`).
 
 ### 2.8 Fechamento (Pedro, 1 min)
@@ -319,12 +353,12 @@ gramática, o método que verifica, o método que traduz e a rotina de execuçã
 O `./demo.sh N` roda exatamente os comandos do bloco DN abaixo (com os arquivos numa pasta própria,
 `/tmp/quipo_demo_sh`). Use esta seção só se o script não puder ser usado, ou para mostrar um
 comando isolado. Todos foram testados no zsh deste Mac. Colar um bloco de cada vez, a partir da
-pasta do compilador (`cd ~/Desktop/compilador_quipo`, ou a pasta original no HD).
+pasta do compilador (`cd ~/Projetos/Compiladores/projeto_final/compilador`).
 
 ### Preparação (antes da apresentação)
 
 ```
-cd ~/Desktop/compilador_quipo
+cd ~/Projetos/Compiladores/projeto_final/compilador
 python3 --version
 clang --version | head -1
 D=/tmp/quipo_demo && mkdir -p $D
@@ -576,6 +610,11 @@ código: 0
 1 4 9 16 25 36 49 64 81 100 
 Soma: 385  Média: 38.50
 ```
+
+**Qualquer exemplo à mão** (plano B dos testes com nome): de `erro/`, `./quipo <
+exemplos/<nível>/erro/<nome>.qpo`; de `ok/`, `./quipo -o $D/prog < exemplos/<nível>/ok/<nome>.qpo >
+/dev/null && $D/prog < exemplos/<nível>/ok/<nome>.in` (sem o `< ....in` se não houver `.in`). A
+saída certa está no `.esperado` ao lado.
 
 Para escrever outro programa ao vivo: `cat > $D/novo.qpo <<'FIM'`, colar o programa, uma linha só
 com `FIM`, e então `./quipo -o $D/novo < $D/novo.qpo > /dev/null && $D/novo`. Se o programa lê
@@ -902,11 +941,11 @@ seção 1.2.
 /usr/bin/python3 quipo.py -o $D/quadrados < $D/quadrados.qpo > /dev/null && $D/quadrados
 ```
 
-**Se o HD externo ("HD duda") não montar**: a preparação normal (seção 0) já apresenta a partir da
-cópia em `~/Desktop/compilador_quipo`, que não depende do HD. Se nem a cópia existir, usar o ZIP da
-entrega guardado no pendrive ou na nuvem: descompactar, entrar na pasta `compilador` e rodar
-`./demo.sh 0` e `python3 testar.py`. Se o `demo.sh` perder a permissão de execução ao
-descompactar, rodar `chmod +x demo.sh quipo` (ou usar `bash demo.sh 4`).
+**Se a pasta do clone tiver algum problema**: clonar de novo
+(`git clone https://github.com/DudaGomes/Compiladores.git`) ou usar o ZIP da entrega guardado no
+pendrive ou na nuvem: descompactar, entrar na pasta `compilador` e rodar `./demo.sh 0` e
+`python3 testar.py`. Se o `demo.sh` perder a permissão de execução ao descompactar, rodar
+`chmod +x demo.sh quipo` (ou usar `bash demo.sh 4`).
 
 **Se o terminal inteiro falhar (ou não houver tempo)**:
 - Abrir `apresentacao/demo_saidas.txt`: tem a saída real de cada passo do `demo.sh` e, no fim, a IR
