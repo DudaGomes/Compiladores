@@ -2,7 +2,10 @@
 """Compilador da Quipo.
 
 Uso:
-    ./quipo [-o nome] < programa.qpo
+    ./quipo [-o nome] < programa.qpo        (forma pedida no trabalho)
+    ./quipo [-o nome] programa.qpo          (o mesmo, lendo do arquivo)
+    ./quipo -e programa.qpo [< entrada]     (compila e executa; mostra só o resultado ou só os erros)
+    ./quipo -e                              (digita o programa no terminal, Ctrl+D, e ele executa)
 
 Lê o programa da entrada padrão e passa pelas fases:
 
@@ -191,14 +194,85 @@ def apagar_saidas_antigas(saida):
     apaga(saida + ".ll")
 
 
+USO = """uso: ./quipo [-o nome] < programa.qpo      lê o programa da entrada padrão (como pede o trabalho):
+                                           imprime a IR e gera o executável ./programa (ou ./nome)
+       ./quipo [-o nome]                     o mesmo, com o programa digitado no terminal (Ctrl+D termina)
+       ./quipo [-o nome] programa.qpo        o mesmo, lendo do arquivo
+       ./quipo -e programa.qpo [< entrada]   compila e já executa: mostra só a saída do programa,
+                                           ou só os erros (a IR fica em nome.ll se usar -o)
+       ./quipo -e                            digite o programa, Ctrl+D, e ele executa no terminal"""
+
+
+def cor(texto, codigo, fluxo):
+    """Destaque ANSI só quando a saída é um terminal (nunca em arquivo, pipe ou nos testes)."""
+    if fluxo.isatty() and not os.environ.get("NO_COLOR"):
+        return f"\033[{codigo}m{texto}\033[0m"
+    return texto
+
+
+def mostra_erro(msg):
+    """'Erro sintático na linha 3: ...' com o começo em vermelho no terminal; o texto é o mesmo."""
+    cabeca, sep, resto = msg.partition(": ")
+    print(cor(cabeca + sep.rstrip(), "1;31", sys.stdout) + (" " + resto if sep else ""))
+
+
+def le_argumentos(argv):
+    """-> (saida, arquivo, executar) ou None se os argumentos estiverem errados."""
+    saida, arquivo, executar = None, None, False
+    args = list(argv)
+    while args:
+        a = args.pop(0)
+        if a == "-o" and args:
+            saida = args.pop(0)
+        elif a in ("-e", "--executa"):
+            executar = True
+        elif not a.startswith("-") and arquivo is None:
+            arquivo = a
+        else:
+            return None
+    return saida, arquivo, executar
+
+
 def main(argv):
-    saida = "programa"
-    if len(argv) == 2 and argv[0] == "-o":
-        saida = argv[1]
-    elif argv:
-        sys.stderr.write("uso: ./quipo [-o nome] < programa.qpo\n")
+    if argv and argv[0] in ("-h", "--help", "--ajuda"):
+        print(USO)
+        return 0
+    args = le_argumentos(argv)
+    if args is None:
+        sys.stderr.write(USO + "\n")
         return 2
-    fonte, erros = ler_fonte(sys.stdin.buffer.read())
+    saida, arquivo, executar = args
+    if arquivo is not None:
+        try:
+            with open(arquivo, "rb") as f:
+                dados = f.read()
+        except OSError as ex:
+            motivo = "arquivo não encontrado" if isinstance(ex, FileNotFoundError) else ex.strerror
+            sys.stderr.write(f"Erro: não foi possível abrir '{arquivo}': {motivo}\n")
+            return 2
+    else:
+        if sys.stdin.isatty():                      # programa digitado no terminal
+            sys.stderr.write(cor("Digite o programa Quipo; para terminar, tecle Ctrl+D numa linha vazia "
+                                 "(Ctrl+C cancela).", "1;36", sys.stderr) + "\n")
+        dados = sys.stdin.buffer.read()
+    if executar:
+        with tempfile.TemporaryDirectory() as tmp:
+            exe = saida or os.path.join(tmp, "programa")
+            codigo = compila(dados, exe, mostra_ir=False)
+            if codigo != 0:
+                return codigo
+            sys.stdout.flush()
+            if arquivo is None and sys.stdin.isatty() and sys.stderr.isatty():
+                sys.stderr.write(cor("── compilado sem erros; executando (se o programa pedir entrada, "
+                                     "digite-a aqui):", "1;32", sys.stderr) + "\n")
+            return subprocess.run([os.path.abspath(exe)]).returncode
+    return compila(dados, saida or "programa", mostra_ir=True)
+
+
+def compila(dados, saida, mostra_ir):
+    """Compila os bytes do programa em `saida` (e `saida`.ll). Com erro, imprime só os erros
+    e devolve 1; sem erro, imprime a IR (se mostra_ir) e devolve 0."""
+    fonte, erros = ler_fonte(dados)
     if not erros:
         modulo, erros = compila_com_pilha_grande(fonte)
     if erros:
@@ -206,7 +280,7 @@ def main(argv):
         for _, msg in erros:
             if msg not in vistos:
                 vistos.add(msg)
-                print(msg)
+                mostra_erro(msg)
         apagar_saidas_antigas(saida)
         return 1
     backend = escolhe_backend()                              # None: sem clang nem llvmlite
@@ -220,15 +294,20 @@ def main(argv):
     ir_texto = str(modulo)
     with open(saida + ".ll", "w", encoding="utf-8") as f:
         f.write(ir_texto)
-    print(ir_texto)
+    if mostra_ir:
+        print(ir_texto)
     sys.stdout.flush()
     if backend is None:                                      # a IR saiu, mas não há como montar o executável
         apaga(saida)
         print("Erro interno: a IR foi gravada em " + saida + ".ll, mas não foi encontrado o clang para "
-              "gerar o executável (macOS: xcode-select --install; Linux: sudo apt install clang) "
-              "nem o llvmlite completo (pip install llvmlite)")
+              "gerar o executável (macOS: xcode-select --install; Linux: instale o clang, ou crie o "
+              ".venv com o llvmlite: python3 -m venv .venv && .venv/bin/pip install llvmlite==0.50.0)")
         return 2
     gera_executavel(backend, ir_texto, saida)
+    if mostra_ir and sys.stderr.isatty():                    # resumo só no terminal, fora da saída padrão
+        exe = saida if os.path.dirname(saida) else "./" + saida
+        sys.stderr.write(cor("── compilado sem erros", "1;32", sys.stderr)
+                         + f": executável {exe}, IR em {saida}.ll  (para executar: {exe})\n")
     return 0
 
 
@@ -237,6 +316,9 @@ if __name__ == "__main__":
         codigo = main(sys.argv[1:])
     except SystemExit:
         raise
+    except KeyboardInterrupt:
+        print()
+        codigo = 130
     except Exception as ex:                       # rede de segurança: nunca mostrar o rastro do Python
         print(f"Erro interno do compilador: {type(ex).__name__}: {ex}")
         codigo = 2

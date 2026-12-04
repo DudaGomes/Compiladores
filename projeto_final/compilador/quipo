@@ -1,3 +1,7 @@
 #!/bin/sh
 # Compilador Quipo: ./quipo [-o nome] < programa.qpo
-exec python3 "$(dirname "$0")/quipo.py" "$@"
+# Usa o Python do .venv da pasta, se existir (Linux sem clang: llvmlite instalado nele).
+DIR="$(dirname "$0")"
+PY=python3
+[ -x "$DIR/.venv/bin/python" ] && PY="$DIR/.venv/bin/python"
+exec "$PY" "$DIR/quipo.py" "$@"

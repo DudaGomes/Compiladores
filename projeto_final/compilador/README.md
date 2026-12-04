@@ -15,13 +15,19 @@ programa.qpo ─▶ léxico (ANTLR) ─▶ sintático (ANTLR) ─▶ semântico 
 
 | Programa | Para quê | Como instalar |
 |---|---|---|
-| Python 3.9 ou mais novo | executar o compilador | macOS: já vem (`/usr/bin/python3`) ou `brew install python`; Linux: `sudo apt install python3` |
-| clang | transformar o LLVM IR em executável | macOS: `xcode-select --install`; Linux: `sudo apt install clang` |
+| Python 3.9 ou mais novo | executar o compilador | macOS: já vem (`/usr/bin/python3`) ou `brew install python`; Linux: `sudo apt install python3` (Arch: `sudo pacman -S python`) |
+| clang (ou o llvmlite no `.venv`, veja abaixo) | transformar o LLVM IR em executável | macOS: `xcode-select --install`; Linux: `sudo apt install clang` (Arch: `sudo pacman -S clang`) |
 | Java 11 ou mais novo (opcional) | só para **gerar de novo** o analisador depois de mudar uma gramática `.g4` | `brew install openjdk` / `sudo apt install default-jre` |
 
 **Nenhuma biblioteca precisa ser instalada com `pip`.** A biblioteca de execução do ANTLR 4.13.2 está em `antlr4/`, os analisadores gerados em `gerado/` e a parte `ir` do llvmlite 0.50, que monta a IR e é Python puro, em `vendor/llvmlite/` (com a licença BSD do projeto em `vendor/llvmlite/LICENSE`).
 
-Num Linux sem clang, também funciona com o llvmlite completo: `pip install llvmlite` e um `cc`/`gcc`. Nesse caso, o LLVM do próprio llvmlite gera o código de máquina.
+Num Linux sem clang, também funciona com o llvmlite completo e um `cc`/`gcc`; nesse caso, o LLVM do próprio llvmlite gera o código de máquina. O jeito mais simples é criar um `.venv` na pasta do compilador; o script `./quipo` usa o Python dele automaticamente:
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install llvmlite==0.50.0
+.venv/bin/python testar.py
+```
 
 Para conferir:
 ```bash
@@ -36,51 +42,147 @@ Os blocos de comando deste README não têm comentários na mesma linha: no zsh 
 
 ---
 
-## 2. Como compilar e executar
+## 2. Como executar
 
-Sempre a partir da pasta do compilador:
-
-```bash
-./quipo < programa.qpo
-./programa < entrada.txt
-```
-
-1ª linha: compila; imprime o LLVM IR e gera o executável `./programa` e o arquivo `programa.ll`. 2ª linha: executa o programa compilado.
-
-Opções:
+Todos os comandos são dados **a partir da pasta do compilador**:
 
 ```bash
-./quipo -o /tmp/teste < programa.qpo
-./quipo < programa.qpo > /dev/null
-python3 quipo.py < programa.qpo
+cd projeto_final/compilador
 ```
 
-1ª linha: `-o` escolhe o nome do executável (aqui `/tmp/teste` e `/tmp/teste.ll`; usar `/tmp` evita deixar executáveis dentro da pasta do compilador). 2ª linha: compila sem mostrar a IR na tela. 3ª linha: o mesmo que `./quipo`.
+O compilador é o script `./quipo`. Ele lê o programa Quipo da **entrada padrão**, que pode vir de três lugares: do **teclado** (você digita o código no terminal), de um **arquivo** (com `<`) ou de outro comando (com `|`). Há duas formas de usá-lo:
 
-Comportamento:
-
-| Situação | Saída padrão | Código de saída |
+| Forma | O que acontece | Quando usar |
 |---|---|---|
-| Programa correto | a IR gerada (e são criados o executável e o arquivo `.ll`) | 0 |
-| Erro de compilação | `Erro léxico\|sintático\|semântico na linha N: mensagem` | 1 |
-| Falta o clang, ou erro interno | `Erro interno ...` | 2 |
+| `./quipo` | a forma **pedida no trabalho**: com erro, mostra os erros com a linha; sem erro, **imprime a IR** (LLVM) e gera o executável `./programa` | para mostrar a IR e gerar o executável |
+| `./quipo -e` | compila e **já executa**, sem mostrar a IR: aparece **só a saída do programa** ou, se houver erro, **só o erro** | para testar programas e ver os resultados |
 
-Os erros léxicos e os semânticos são todos listados; a análise sintática para no primeiro erro. Com erro de compilação nada é gerado, e o executável e o `.ll` de uma compilação anterior com o mesmo nome são apagados.
+### 2.1. Digitar o programa direto no terminal
 
-Os erros que só aparecem com o programa rodando (índice fora da faixa, divisão por zero, valor fora da faixa de um tipo, exigência não atendida...) são escritos pelo próprio programa na **saída de erro**, como manda a especificação: `Erro de execução na linha N: ...`, com código de saída 1. O que o programa já tinha escrito continua aparecendo.
+```bash
+./quipo -e
+```
+
+O terminal mostra `Digite o programa Quipo; para terminar, tecle Ctrl+D numa linha vazia`. Digite (ou cole) o programa, tecle **Enter** e depois **Ctrl+D**. Se o programa estiver correto, ele é executado no mesmo terminal; se pedir entrada (`pegue_inteiro[]`, `pegue_real[]`...), digite os valores e tecle Enter. Exemplo de uma sessão (o que foi digitado está depois do aviso):
+
+```
+$ ./quipo -e
+Digite o programa Quipo; para terminar, tecle Ctrl+D numa linha vazia (Ctrl+C cancela).
+n é inteiro vale pegue_inteiro[]
+mostre["dobro: ", n * 2]
+                                          ← aqui foi teclado Ctrl+D
+── compilado sem erros; executando (se o programa pedir entrada, digite-a aqui):
+21                                        ← entrada digitada para o programa
+dobro: 42
+```
+
+Com erro, aparece só o erro, e nada é executado:
+
+```
+$ ./quipo -e
+Digite o programa Quipo; para terminar, tecle Ctrl+D numa linha vazia (Ctrl+C cancela).
+x é inteiro vale 1;
+Erro léxico na linha 1: ';' não existe na Quipo; escreva uma sentença por linha
+```
+
+Para corrigir, rode `./quipo -e` de novo e digite o programa corrigido (a seta ↑ do terminal traz o comando de volta). Para programas maiores, é mais cômodo usar um arquivo (2.2).
+
+Na **forma do trabalho**, digitando o programa:
+
+```bash
+./quipo
+./programa
+```
+
+1ª linha: digite o programa e tecle Ctrl+D; o compilador imprime a IR e gera `./programa` (e `programa.ll`). 2ª linha: executa o programa gerado.
+
+### 2.2. Escrever o programa num arquivo, corrigir e executar
+
+Crie um arquivo com extensão `.qpo` num editor de texto (VS Code, gedit, nano...), salvo em UTF-8. Por exemplo, `soma.qpo`, com um erro proposital na linha 5:
+
+```
+v é fileira 1 até 5 de inteiro
+soma é inteiro vale 0
+conte i em 1 até 5 <<
+    v@i recebe pegue_inteiro[]
+    soma = soma + v@i
+>>
+mostre["Soma: ", soma]
+```
+
+Compile e execute:
+
+```bash
+./quipo -e soma.qpo
+```
+
+O programa lê 5 números: digite `1 2 3 4 5` e Enter. Como há erro, não chega a pedir nada e aparece só:
+
+```
+Erro sintático na linha 5: '=' só compara; a atribuição é feita com recebe (x recebe 5)
+```
+
+Corrija a linha 5 no editor para `soma recebe soma + v@i`, salve e rode **o mesmo comando**. Agora o programa executa; digite `1 2 3 4 5` e Enter:
+
+```
+$ ./quipo -e soma.qpo
+1 2 3 4 5
+Soma: 15
+```
+
+A entrada do programa também pode vir de um arquivo ou de um comando, sem digitar:
+
+```bash
+./quipo -e soma.qpo < entrada.txt
+echo 1 2 3 4 5 | ./quipo -e soma.qpo
+```
+
+Na **forma do trabalho**, com o arquivo na entrada padrão:
+
+```bash
+./quipo < soma.qpo
+echo 1 2 3 4 5 | ./programa
+```
+
+1ª linha: imprime a IR e gera `./programa` e `programa.ll` (ou mostra os erros). 2ª linha: executa. `./quipo soma.qpo`, com o arquivo como argumento, faz o mesmo que `./quipo < soma.qpo`.
+
+### 2.3. Opções
+
+```bash
+./quipo -o /tmp/soma < soma.qpo
+./quipo < soma.qpo > /dev/null
+./quipo -o /tmp/soma -e soma.qpo
+./quipo --ajuda
+```
+
+1ª linha: `-o` escolhe o nome do executável (aqui `/tmp/soma` e a IR em `/tmp/soma.ll`; usar `/tmp` evita deixar executáveis dentro do projeto). 2ª linha: compila sem mostrar a IR na tela. 3ª linha: compila e executa, guardando também o executável e a IR. 4ª linha: mostra o resumo de uso.
+
+### 2.4. O que aparece em cada caso
+
+| Situação | `./quipo` (forma do trabalho) | `./quipo -e` | Código de saída |
+|---|---|---|---|
+| Programa correto | a IR na saída padrão; cria o executável e o `.ll` | só a saída do programa | 0 (com `-e`, o do programa) |
+| Erro léxico, sintático ou semântico | só os erros, na saída padrão: `Erro sintático na linha N: mensagem` | o mesmo | 1 |
+| Erro de execução | aparece ao rodar `./programa`, na saída de erro: `Erro de execução na linha N: mensagem` | o que o programa já escreveu e a mensagem do erro | 1 |
+| Falta o clang/llvmlite, arquivo inexistente ou erro interno | `Erro interno ...` ou `Erro: ...` | o mesmo | 2 |
+
+- Os erros léxicos e os semânticos são **todos** listados, em ordem de linha; a análise sintática para no primeiro erro. Com erro de compilação nada é gerado, e o executável e o `.ll` de uma compilação anterior com o mesmo nome são apagados (assim, um `./programa` velho não é executado por engano).
+- Os erros de execução (índice fora da faixa, divisão por zero, valor fora da faixa de um tipo, exigência não atendida, entrada que acabou...) são escritos pelo próprio programa na **saída de erro**, como manda a especificação.
+- No terminal, o começo de cada erro (`Erro sintático na linha 5:`) sai em **vermelho**, e, depois da IR, aparece em **verde** um resumo com o nome do executável e do `.ll` (na saída de erro, para não misturar com a IR). Quando a saída vai para um arquivo ou pipe, o texto é exatamente o da tabela, sem cores; para desligá-las também no terminal, use `NO_COLOR=1 ./quipo ...`.
+
+### 2.5. Problemas comuns
+
+| Sintoma | Causa e solução |
+|---|---|
+| O terminal fica parado depois de `./quipo` | ele está esperando o programa: digite-o e tecle Ctrl+D (ou Ctrl+C para cancelar) |
+| `Erro interno: ... não foi encontrado o clang` | instale o clang ou crie o `.venv` com o llvmlite (seção 1) |
+| `Permission denied` ao rodar `./quipo` | `chmod +x quipo` |
+| `Erro de execução na linha N: entrada acabou` | o programa pediu mais valores do que foram dados na entrada |
+| `Erro léxico ... o arquivo não está em UTF-8` | salve o arquivo `.qpo` em UTF-8 no editor |
 
 O arquivo-fonte deve estar em **UTF-8** (também são aceitos UTF-8 com BOM, UTF-16 com BOM e um arquivo inteiro em Latin-1; fins de linha do Windows também). Um arquivo UTF-8 com um byte inválido, por exemplo um comentário colado de outro editor, dá `Erro léxico na linha N: o arquivo não está em UTF-8 (byte 0xFF)`, com a linha do byte.
 
-**Pilha.** No macOS o executável roda com 256 MB de pilha (opção `-Wl,-stack_size` em `quipo.py`, `gera_executavel`), o que dá para recursões de centenas de milhares de níveis. Uma recursão sem fim para com `Erro de execução: pilha esgotada (recursão sem fim ou profunda demais)` e código 1, sem falha de segmentação. No Linux a opção não é usada e vale a pilha padrão (normalmente 8 MB). O compilador foi testado no macOS (Apple Silicon); o caminho do Linux não foi testado.
-
-### Teste rápido (por exemplo, um programa passado na hora)
-
-```bash
-cat > /tmp/teste.qpo
-./quipo -o /tmp/teste < /tmp/teste.qpo > /dev/null && /tmp/teste
-```
-
-1ª linha: cole ou digite o programa e termine com `Ctrl+D`. 2ª linha: compila sem mostrar a IR e, se não houver erro de compilação, executa. Se houver erro, ele aparece na tela. A IR fica em `/tmp/teste.ll`.
+**Pilha.** No macOS o executável roda com 256 MB de pilha (opção `-Wl,-stack_size` em `quipo.py`, `gera_executavel`), o que dá para recursões de centenas de milhares de níveis. Uma recursão sem fim para com `Erro de execução: pilha esgotada (recursão sem fim ou profunda demais)` e código 1, sem falha de segmentação. No Linux a opção não é usada e vale a pilha padrão (normalmente 8 MB). O compilador foi testado no macOS (Apple Silicon) com o clang e no Linux (Arch, x86-64) com o llvmlite do `.venv`.
 
 ---
 
@@ -289,7 +391,7 @@ não importam nos nomes.
 
 | Arquivo | Conteúdo |
 |---|---|
-| `quipo` / `quipo.py` | programa principal: lê a entrada padrão, chama as 4 fases, imprime os erros ou a IR e chama o clang |
+| `quipo` / `quipo.py` | programa principal (o script `quipo` usa o Python do `.venv`, se existir): lê a entrada padrão (ou um arquivo, com `-e` compila e executa), chama as 4 fases, imprime os erros ou a IR e chama o clang |
 | `gramatica/QuipoLexer.g4` | regras léxicas (ANTLR) |
 | `gramatica/QuipoParser.g4` | regras sintáticas (ANTLR) |
 | `gerado/` | analisadores léxico e sintático gerados pelo ANTLR (não editar) |
