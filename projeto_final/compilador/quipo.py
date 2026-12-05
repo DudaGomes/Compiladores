@@ -48,6 +48,66 @@ UTF8_MULTIBYTE = re.compile(rb"[\xc2-\xdf][\x80-\xbf]|[\xe0-\xef][\x80-\xbf]{2}|
 
 PILHA_COMPILADOR = 512 * 1024 * 1024          # pilha da thread que compila (ver compila_com_pilha_grande)
 
+VENV = os.path.join(AQUI, ".venv")            # usado só quando a máquina não tem o clang
+LLVMLITE = "llvmlite==0.50.0"
+
+
+def python_do_venv():
+    if os.name == "nt":
+        return os.path.join(VENV, "Scripts", "python.exe")
+    return os.path.join(VENV, "bin", "python")
+
+
+def tem_llvmlite_completo():
+    """O llvmlite do pip (com o LLVM embutido), não só a parte ir de vendor/."""
+    try:
+        import llvmlite.binding as llvm
+        llvm.initialize_native_target
+        return True
+    except (ImportError, AttributeError, OSError):
+        return False
+
+
+def tem_compilador_c():
+    return any(n and shutil.which(n) for n in (os.environ.get("CC"), "cc", "gcc"))
+
+
+def cria_venv():
+    """Primeira execução numa máquina sem clang: cria o .venv e baixa o llvmlite (uma vez só)."""
+    aviso = sys.stderr.write
+    aviso("Quipo: esta máquina não tem o clang; preparando o gerador de código em .venv "
+          "(só na primeira vez, baixa o llvmlite, uns 40 MB)...\n")
+    passos = [[sys.executable, "-m", "venv", VENV],
+              [python_do_venv(), "-m", "pip", "install", "-q", "--disable-pip-version-check", LLVMLITE]]
+    for cmd in passos:
+        r = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=sys.stderr, stderr=sys.stderr)
+        if r.returncode != 0 and cmd[-1] == LLVMLITE:        # versão fixa sem pacote para este Python
+            cmd[-1] = "llvmlite"
+            r = subprocess.run(cmd, stdin=subprocess.DEVNULL, stdout=sys.stderr, stderr=sys.stderr)
+        if r.returncode != 0:
+            shutil.rmtree(VENV, ignore_errors=True)          # tenta de novo na próxima execução
+            aviso("Quipo: não foi possível preparar o .venv (veja a mensagem acima).\n")
+            return False
+    aviso("Quipo: pronto.\n")
+    return True
+
+
+def prepara_ambiente(argv):
+    """Garante um jeito de gerar o executável: o clang, ou o llvmlite + um compilador C (cc/gcc).
+    Sem o clang, passa a rodar com o Python do .venv, criando-o na primeira vez. Assim
+    `./quipo`, `python3 quipo.py` e `python3 testar.py` funcionam do mesmo jeito em qualquer máquina."""
+    if shutil.which("clang") or tem_llvmlite_completo():
+        return
+    py = python_do_venv()
+    if os.path.abspath(sys.prefix) == os.path.abspath(VENV) or not tem_compilador_c():
+        return                                   # sem saída: compila() explica o que instalar
+    if not os.path.exists(py) and not cria_venv():
+        return
+    argv = [py, os.path.abspath(__file__)] + list(argv)
+    if os.name == "nt":
+        sys.exit(subprocess.call(argv))
+    os.execv(py, argv)
+
 
 def ler_fonte(dados):
     """Bytes do programa -> (texto, erros). Aceita UTF-8 (com ou sem BOM), UTF-16 com BOM
@@ -241,6 +301,7 @@ def main(argv):
     if args is None:
         sys.stderr.write(USO + "\n")
         return 2
+    prepara_ambiente(argv)
     saida, arquivo, executar = args
     if arquivo is not None:
         try:
@@ -299,9 +360,9 @@ def compila(dados, saida, mostra_ir):
     sys.stdout.flush()
     if backend is None:                                      # a IR saiu, mas não há como montar o executável
         apaga(saida)
-        print("Erro interno: a IR foi gravada em " + saida + ".ll, mas não foi encontrado o clang para "
-              "gerar o executável (macOS: xcode-select --install; Linux: instale o clang, ou crie o "
-              ".venv com o llvmlite: python3 -m venv .venv && .venv/bin/pip install llvmlite==0.50.0)")
+        print("Erro interno: a IR foi gravada em " + saida + ".ll, mas falta o que gera o executável. "
+              "Instale o clang (macOS: xcode-select --install; Ubuntu/Debian: sudo apt install clang; "
+              "Fedora: sudo dnf install clang; Arch: sudo pacman -S clang) e rode de novo.")
         return 2
     gera_executavel(backend, ir_texto, saida)
     if mostra_ir and sys.stderr.isatty():                    # resumo só no terminal, fora da saída padrão

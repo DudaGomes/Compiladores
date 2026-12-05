@@ -6,37 +6,46 @@ Dupla: Maria Eduarda Farias Gomes e Pedro Henrique Coelho Mendes.
 O compilador lê um programa Quipo da **entrada padrão** e faz as análises léxica, sintática e semântica. Se houver erro, escreve cada um com a linha na **saída padrão** e termina com código 1. Se não houver, gera o código intermediário **LLVM IR**, imprime a IR na saída padrão e produz um **executável**. A linguagem está definida na especificação entregue (`../especificacao/especificacao_quipo.html` e `Especificacao_Quipo.pdf`, 28 páginas).
 
 ```
-programa.qpo ─▶ léxico (ANTLR) ─▶ sintático (ANTLR) ─▶ semântico ─▶ LLVM IR ─▶ clang ─▶ executável
+programa.qpo ─▶ léxico (ANTLR) ─▶ sintático (ANTLR) ─▶ semântico ─▶ LLVM IR ─▶ clang (ou llvmlite + gcc) ─▶ executável
 ```
 
 ---
 
-## 1. Pré-requisitos
+## 1. Instalação
 
-| Programa | Para quê | Como instalar |
+### 1.1. O que precisa ter na máquina
+
+| Programa | Para quê | Já vem? |
 |---|---|---|
-| Python 3.9 ou mais novo | executar o compilador | macOS: já vem (`/usr/bin/python3`) ou `brew install python`; Linux: `sudo apt install python3` (Arch: `sudo pacman -S python`) |
-| clang (ou o llvmlite no `.venv`, veja abaixo) | transformar o LLVM IR em executável | macOS: `xcode-select --install`; Linux: `sudo apt install clang` (Arch: `sudo pacman -S clang`) |
-| Java 11 ou mais novo (opcional) | só para **gerar de novo** o analisador depois de mudar uma gramática `.g4` | `brew install openjdk` / `sudo apt install default-jre` |
+| **Python 3.9 ou mais novo** | executar o compilador | macOS e quase todo Linux já têm (`python3 --version`) |
+| **clang** *ou* **gcc/cc** | gerar o executável a partir da IR | macOS: `xcode-select --install`; Linux: o `gcc` costuma já estar instalado |
+| git (opcional) | baixar o projeto | também dá para baixar o ZIP pelo GitHub |
 
-**Nenhuma biblioteca precisa ser instalada com `pip`.** A biblioteca de execução do ANTLR 4.13.2 está em `antlr4/`, os analisadores gerados em `gerado/` e a parte `ir` do llvmlite 0.50, que monta a IR e é Python puro, em `vendor/llvmlite/` (com a licença BSD do projeto em `vendor/llvmlite/LICENSE`).
+**Não é preciso instalar nenhuma biblioteca com `pip`.** O ANTLR (`antlr4/`, `gerado/`) e a parte do llvmlite que monta a IR (`vendor/llvmlite/`) já estão dentro do projeto.
 
-Num Linux sem clang, também funciona com o llvmlite completo e um `cc`/`gcc`; nesse caso, o LLVM do próprio llvmlite gera o código de máquina. O jeito mais simples é criar um `.venv` na pasta do compilador; o script `./quipo` usa o Python dele automaticamente:
+- **Com o clang** (macOS e Linux com clang): funciona direto.
+- **Sem o clang, mas com gcc/cc** (Linux comum): na **primeira** execução, o `./quipo` cria sozinho a pasta `.venv` e baixa o llvmlite (uns 40 MB, precisa de internet só dessa vez); ele faz o papel do clang. Aparece um aviso `Quipo: esta máquina não tem o clang; preparando...` e depois `Quipo: pronto.`. As execuções seguintes não baixam nada.
+- **Sem nenhum dos dois**: o compilador mostra os erros e a IR normalmente, mas avisa que falta o clang e diz como instalar.
+
+Testado no macOS (Apple Silicon, com clang) e no Linux (Arch, x86-64, só com gcc). No Windows, use o WSL (Ubuntu) e siga as instruções do Linux.
+
+### 1.2. Baixar e conferir
 
 ```bash
-python3 -m venv .venv
-.venv/bin/pip install llvmlite==0.50.0
-.venv/bin/python testar.py
-```
-
-Para conferir:
-```bash
-python3 --version
-clang --version
+git clone https://github.com/DudaGomes/Compiladores.git
+cd Compiladores/projeto_final/compilador
 python3 testar.py
 ```
 
-A última linha do `testar.py` deve ser `Total: 128 exemplos, 0 falha(s).` (leva cerca de 30 s).
+1ª linha: baixa o projeto (ou baixe o ZIP pelo GitHub e descompacte). 2ª: entra na pasta do compilador; **todos os comandos deste README são dados a partir dela**. 3ª: compila e executa os 128 exemplos e confere as saídas; leva cerca de 30 s (mais o download do llvmlite, se for a primeira vez numa máquina sem clang). A última linha deve ser:
+
+```
+Total: 128 exemplos, 0 falha(s).
+```
+
+Se o Linux reclamar que não consegue criar o `.venv` (no Ubuntu/Debian falta o pacote `python3-venv`), o mais simples é instalar o clang: `sudo apt install clang`.
+
+O Java só é necessário para **gerar de novo** o analisador depois de mudar uma gramática `.g4` (`./gerar_parser.sh`); para usar o compilador, não.
 
 Os blocos de comando deste README não têm comentários na mesma linha: no zsh (o terminal padrão do macOS), um `#` no meio da linha **não** é comentário e vira argumento do comando. Cole só os comandos; a explicação de cada um vem logo depois do bloco.
 
@@ -44,13 +53,18 @@ Os blocos de comando deste README não têm comentários na mesma linha: no zsh 
 
 ## 2. Como executar
 
-Todos os comandos são dados **a partir da pasta do compilador**:
+### 2.0. Resumo
 
-```bash
-cd projeto_final/compilador
-```
+| Quero... | Comando |
+|---|---|
+| compilar um arquivo na forma do trabalho (mostra a IR e gera `./programa`) | `./quipo < teste.qpo` |
+| executar o programa gerado | `./programa` |
+| compilar e executar de uma vez (só o resultado ou só o erro) | `./quipo -e teste.qpo` |
+| digitar o código no terminal e executar | `./quipo -e`, digite, Enter e **Ctrl+D** |
+| ver as opções | `./quipo --ajuda` |
+| rodar todos os exemplos | `python3 testar.py` |
 
-O compilador é o script `./quipo`. Ele lê o programa Quipo da **entrada padrão**, que pode vir de três lugares: do **teclado** (você digita o código no terminal), de um **arquivo** (com `<`) ou de outro comando (com `|`). Há duas formas de usá-lo:
+O compilador é o script `./quipo` (que roda o `quipo.py`; `python3 quipo.py` faz o mesmo). Ele lê o programa Quipo da **entrada padrão**, que pode vir de três lugares: do **teclado** (você digita o código no terminal), de um **arquivo** (com `<`) ou de outro comando (com `|`). Há duas formas de usá-lo:
 
 | Forma | O que acontece | Quando usar |
 |---|---|---|
@@ -116,13 +130,13 @@ Compile e execute:
 ./quipo -e soma.qpo
 ```
 
-O programa lê 5 números: digite `1 2 3 4 5` e Enter. Como há erro, não chega a pedir nada e aparece só:
+Como há erro, o programa não chega a executar e aparece só a mensagem, com a linha:
 
 ```
 Erro sintático na linha 5: '=' só compara; a atribuição é feita com recebe (x recebe 5)
 ```
 
-Corrija a linha 5 no editor para `soma recebe soma + v@i`, salve e rode **o mesmo comando**. Agora o programa executa; digite `1 2 3 4 5` e Enter:
+Corrija a linha 5 no editor para `soma recebe soma + v@i`, salve e rode **o mesmo comando**. Agora o programa executa e espera os 5 números que lê com `pegue_inteiro[]`; digite `1 2 3 4 5` e Enter:
 
 ```
 $ ./quipo -e soma.qpo
@@ -175,14 +189,17 @@ echo 1 2 3 4 5 | ./programa
 | Sintoma | Causa e solução |
 |---|---|
 | O terminal fica parado depois de `./quipo` | ele está esperando o programa: digite-o e tecle Ctrl+D (ou Ctrl+C para cancelar) |
-| `Erro interno: ... não foi encontrado o clang` | instale o clang ou crie o `.venv` com o llvmlite (seção 1) |
+| `Erro interno: ... falta o que gera o executável` | a máquina não tem clang nem gcc: instale o clang (seção 1.1) |
+| `Quipo: não foi possível preparar o .venv` | sem internet na primeira execução, ou falta o `python3-venv` (Ubuntu/Debian): instale o clang, ou o `python3-venv` e rode de novo |
+| erro estranho depois de atualizar o Python | apague a pasta `.venv` (`rm -rf .venv`); ela é criada de novo na próxima execução |
+| `python3: command not found` | instale o Python 3 (no Windows, use o WSL) |
 | `Permission denied` ao rodar `./quipo` | `chmod +x quipo` |
 | `Erro de execução na linha N: entrada acabou` | o programa pediu mais valores do que foram dados na entrada |
 | `Erro léxico ... o arquivo não está em UTF-8` | salve o arquivo `.qpo` em UTF-8 no editor |
 
 O arquivo-fonte deve estar em **UTF-8** (também são aceitos UTF-8 com BOM, UTF-16 com BOM e um arquivo inteiro em Latin-1; fins de linha do Windows também). Um arquivo UTF-8 com um byte inválido, por exemplo um comentário colado de outro editor, dá `Erro léxico na linha N: o arquivo não está em UTF-8 (byte 0xFF)`, com a linha do byte.
 
-**Pilha.** No macOS o executável roda com 256 MB de pilha (opção `-Wl,-stack_size` em `quipo.py`, `gera_executavel`), o que dá para recursões de centenas de milhares de níveis. Uma recursão sem fim para com `Erro de execução: pilha esgotada (recursão sem fim ou profunda demais)` e código 1, sem falha de segmentação. No Linux a opção não é usada e vale a pilha padrão (normalmente 8 MB). O compilador foi testado no macOS (Apple Silicon) com o clang e no Linux (Arch, x86-64) com o llvmlite do `.venv`.
+**Pilha.** No macOS o executável roda com 256 MB de pilha (opção `-Wl,-stack_size` em `quipo.py`, `gera_executavel`), o que dá para recursões de centenas de milhares de níveis. Uma recursão sem fim para com `Erro de execução: pilha esgotada (recursão sem fim ou profunda demais)` e código 1, sem falha de segmentação. No Linux a opção não é usada e vale a pilha padrão (normalmente 8 MB). 
 
 ---
 
@@ -391,7 +408,7 @@ não importam nos nomes.
 
 | Arquivo | Conteúdo |
 |---|---|
-| `quipo` / `quipo.py` | programa principal (o script `quipo` usa o Python do `.venv`, se existir): lê a entrada padrão (ou um arquivo, com `-e` compila e executa), chama as 4 fases, imprime os erros ou a IR e chama o clang |
+| `quipo` / `quipo.py` | programa principal (sem o clang, usa o llvmlite do `.venv`, criado sozinho na primeira vez): lê a entrada padrão (ou um arquivo, com `-e` compila e executa), chama as 4 fases, imprime os erros ou a IR e chama o clang |
 | `gramatica/QuipoLexer.g4` | regras léxicas (ANTLR) |
 | `gramatica/QuipoParser.g4` | regras sintáticas (ANTLR) |
 | `gerado/` | analisadores léxico e sintático gerados pelo ANTLR (não editar) |

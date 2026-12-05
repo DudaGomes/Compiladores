@@ -1,7 +1,8 @@
 #!/bin/sh
-# Compilador Quipo: ./quipo [-o nome] < programa.qpo
-# Usa o Python do .venv da pasta, se existir (Linux sem clang: llvmlite instalado nele).
+# Compilador Quipo: ./quipo [-o nome] < programa.qpo   (./quipo --ajuda mostra as opções)
+# Só precisa do Python 3. Sem o clang na máquina, o quipo.py prepara sozinho o .venv com o llvmlite.
 DIR="$(dirname "$0")"
 PY=python3
+command -v python3 >/dev/null 2>&1 || PY=python
 [ -x "$DIR/.venv/bin/python" ] && PY="$DIR/.venv/bin/python"
 exec "$PY" "$DIR/quipo.py" "$@"
