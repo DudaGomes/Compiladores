@@ -37,7 +37,7 @@ cd Compiladores/projeto_final/compilador
 python3 testar.py
 ```
 
-1ª linha: baixa o projeto (ou baixe o ZIP pelo GitHub e descompacte). 2ª: entra na pasta do compilador; **todos os comandos deste README são dados a partir dela**. 3ª: compila e executa os 128 exemplos e confere as saídas; leva cerca de 30 s (mais o download do llvmlite, se for a primeira vez numa máquina sem clang). A última linha deve ser:
+1ª linha: baixa o projeto (ou baixe o ZIP pelo GitHub e descompacte). 2ª: entra na pasta do compilador (quem recebeu o **ZIP da entrega** `quipo_etapa2.zip`: descompacte e entre na pasta `compilador/`, com `cd compilador`); **todos os comandos deste README são dados a partir dela**. 3ª: compila e executa os 128 exemplos e confere as saídas; leva cerca de 30 s (mais o download do llvmlite, se for a primeira vez numa máquina sem clang). A última linha deve ser:
 
 ```
 Total: 128 exemplos, 0 falha(s).
